@@ -1,0 +1,59 @@
+/* HA app — moteur Maison : thème sombre par défaut de Home Assistant et éléments de l'app */
+:root{
+  color-scheme:dark;
+  --primary-color:#03a9f4;--accent-color:#ff9800;--primary-text-color:#e1e1e1;--secondary-text-color:#9b9b9b;--text-primary-color:#fff;
+  --disabled-text-color:#6f6f6f;--divider-color:rgba(225,225,225,.12);--card-background-color:#1c1c1c;--ha-card-background:#1c1c1c;
+  --primary-background-color:#111111;--secondary-background-color:#282828;--state-icon-color:#8a9ba8;--state-inactive-color:#8a8f95;
+  --disabled-color:#464646;--ha-card-border-radius:12px;--mdc-icon-size:24px;
+  --primary-font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,sans-serif;--paper-font-body1_-_font-family:var(--primary-font-family);
+  --red-color:#f44336;--green-color:#4caf50;--amber-color:#ffc107;--orange-color:#ff9800;--blue-color:#2196f3;--purple-color:#926bc7;
+  --happ-top:env(safe-area-inset-top,0px);--happ-bottom:calc(env(safe-area-inset-bottom,0px) + 90px);--header-height:0px;
+}
+html,body{margin:0;padding:0;min-height:100%;background:#0b0e11;color:var(--primary-text-color);font-family:var(--primary-font-family);
+  -webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
+body{background-attachment:fixed!important}
+button{font:inherit;color:inherit;cursor:pointer}
+#happ-root{padding:calc(var(--happ-top) + 4px) 8px calc(var(--happ-bottom) + 8px);max-width:640px;margin:0 auto}
+.happ-view{display:none}.happ-view.on{display:block;animation:happIn .18s ease-out}
+@keyframes happIn{from{opacity:.4}to{opacity:1}}
+.happ-section{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px;align-items:stretch;margin-bottom:16px}
+.happ-cell{min-width:0;position:relative}
+.happ-cell>*{height:100%}
+.happ-sectitle{grid-column:1/-1;font-size:18px;font-weight:600;padding:8px 4px 0}
+.happ-missing{padding:14px;border-radius:12px;background:rgba(255,255,255,.04);color:var(--secondary-text-color);font-size:13px;text-align:center}
+.happ-subhd{display:flex;align-items:center;gap:4px;height:48px;margin:0 0 6px;font-size:18px;font-weight:600}
+.happ-subhd button{width:44px;height:44px;border:0;background:none;display:flex;align-items:center;justify-content:center;margin-left:-8px}
+html.happ-offline #happ-root{filter:saturate(.85)}
+/* toast et confirmation (banc de test ; l'app utilise ses propres fenêtres) */
+#happ-toast{position:fixed;left:50%;bottom:calc(var(--happ-bottom) + 12px);transform:translate(-50%,20px);opacity:0;transition:.25s;background:rgba(40,44,50,.95);padding:12px 18px;border-radius:16px;font-size:14px;font-weight:600;z-index:1000}
+#happ-toast.on{opacity:1;transform:translate(-50%,0)}
+.happ-dlg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:1001}
+.happ-dlg .box{background:#262a30;border-radius:16px;padding:18px;width:min(320px,86vw)}.happ-dlg p{margin:0 0 16px;font-size:15px}
+.happ-dlg .bt{display:flex;gap:10px}.happ-dlg button{flex:1;height:44px;border-radius:12px;border:0;background:rgba(255,255,255,.08)}.happ-dlg .ok{background:#0a84ff;color:#fff}
+/* fiche d'entité */
+.happ-sheet{position:fixed;inset:0;z-index:900}
+.happ-sheet .bg{position:absolute;inset:0;background:rgba(0,0,0,0);transition:background .25s}
+.happ-sheet.on .bg{background:rgba(0,0,0,.45)}
+.happ-sheet .pn{position:absolute;left:0;right:0;bottom:0;max-height:88vh;overflow:auto;background:rgba(28,31,36,.97);-webkit-backdrop-filter:blur(30px);backdrop-filter:blur(30px);
+  border-radius:22px 22px 0 0;padding:8px 18px calc(env(safe-area-inset-bottom,0px) + 22px);transform:translateY(100%);transition:transform .28s cubic-bezier(.2,.9,.3,1);box-shadow:0 -10px 40px rgba(0,0,0,.4)}
+.happ-sheet.on .pn{transform:translateY(0)}
+.happ-sheet .grab{width:38px;height:5px;border-radius:3px;background:rgba(255,255,255,.25);margin:0 auto 12px}
+.happ-sheet .hd{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.happ-sheet .hd .ic{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none}
+.happ-sheet .tt{flex:1;min-width:0}.happ-sheet .nm{font-size:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.happ-sheet .sv{font-size:14px;color:var(--secondary-text-color);margin-top:2px}
+.happ-sheet .x{width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center}
+.happ-sheet .bd>*+*{margin-top:12px}
+.happ-sheet .btns{display:flex;gap:10px}
+.happ-sheet .big{flex:1;height:64px;border:0;border-radius:16px;background:rgba(255,255,255,.08);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:13px;font-weight:600}
+.happ-sheet .big.warn{background:rgba(244,67,54,.18);color:#ff8a80}
+.happ-sheet .tog{display:block;margin:6px auto 10px;width:110px;height:180px;border-radius:32px;border:0;background:rgba(255,255,255,.08);position:relative;overflow:hidden}
+.happ-sheet .tog i{position:absolute;left:0;right:0;bottom:0;height:50%;background:rgba(255,255,255,.12);transition:.25s}
+.happ-sheet .tog.on i{top:0;bottom:auto;background:var(--c,#ffc107)}
+.happ-sheet .sl{width:100%;accent-color:#ffc107;height:34px}
+.happ-sheet .val{text-align:center;font-size:28px;font-weight:300}
+.happ-sheet .opts{display:flex;flex-direction:column;gap:8px}.happ-sheet .opts button{height:46px;border-radius:12px;border:0;background:rgba(255,255,255,.06);text-align:left;padding:0 16px}.happ-sheet .opts button.on{background:rgba(3,169,244,.25);color:#7fd3ff}
+.happ-sheet .cam{border-radius:14px;overflow:hidden;background:#000}.happ-sheet .cam img{width:100%;display:block;min-height:180px}
+.happ-sheet .lc{margin-top:14px;font-size:12px;color:var(--secondary-text-color);text-align:center}
+.happ-sheet .kv{background:rgba(255,255,255,.05);border-radius:12px;padding:12px 14px;font-size:14px}.happ-sheet .se{color:var(--secondary-text-color);font-size:13px;margin-top:4px}
+.happ-wait{min-height:150px;border-radius:26px;border:1px solid rgba(255,255,255,.075);background:linear-gradient(115deg,rgba(36,44,54,.78),rgba(20,26,33,.5));animation:happ-pulse 1.4s ease-in-out infinite}
+@keyframes happ-pulse{50%{opacity:.55}}

@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#123441"/>
+      <stop offset="0.55" stop-color="#0a1820"/>
+      <stop offset="1" stop-color="#05090c"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.28" r="0.6">
+      <stop offset="0" stop-color="#7fe0bf" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#7fe0bf" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a4653"/>
+      <stop offset="1" stop-color="#1a2e37"/>
+    </linearGradient>
+    <linearGradient id="door" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d9e4ea"/>
+      <stop offset="1" stop-color="#9fb1bb"/>
+    </linearGradient>
+    <linearGradient id="car" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff4a4f"/>
+      <stop offset="1" stop-color="#b3121a"/>
+    </linearGradient>
+    <radialGradient id="win" cx="0.5" cy="0.5" r="0.7">
+      <stop offset="0" stop-color="#ffe39a"/>
+      <stop offset="1" stop-color="#ffb347"/>
+    </radialGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <rect width="1024" height="1024" fill="url(#glow)"/>
+  <!-- sol -->
+  <rect x="0" y="842" width="1024" height="182" fill="#071015"/>
+  <path d="M470 842 L760 842 L860 1024 L370 1024 Z" fill="#0f2129"/>
+  <!-- maison -->
+  <path d="M196 470 L512 250 L828 470 L828 834 Q828 844 818 844 L206 844 Q196 844 196 834 Z" fill="url(#wall)"/>
+  <circle cx="512" cy="392" r="34" fill="#0b161b" opacity="0.55"/>
+  <circle cx="512" cy="392" r="22" fill="url(#win)" opacity="0.9"/>
+  <path d="M150 482 L512 214 L874 482" fill="none" stroke="#7fe0bf" stroke-width="62" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- fenêtre éclairée -->
+  <rect x="266" y="548" width="150" height="132" rx="16" fill="url(#win)"/>
+  <rect x="337" y="548" width="8" height="132" fill="#2a4653" opacity="0.55"/>
+  <rect x="266" y="610" width="150" height="8" fill="#2a4653" opacity="0.55"/>
+  <!-- porte de garage -->
+  <rect x="470" y="540" width="296" height="304" rx="12" fill="#0b161b"/>
+  <rect x="486" y="556" width="264" height="288" rx="6" fill="url(#door)"/>
+  <g fill="#7d909b" opacity="0.75">
+    <rect x="486" y="612" width="264" height="7"/>
+    <rect x="486" y="668" width="264" height="7"/>
+    <rect x="486" y="724" width="264" height="7"/>
+    <rect x="486" y="780" width="264" height="7"/>
+  </g>
+  <!-- voiture (vue de face) devant le garage -->
+  <g transform="translate(618 870) scale(0.86) translate(0 -870)">
+    <path d="M-150 746 C-150 712 -132 694 -104 690 L-86 640 C-80 622 -66 612 -46 612 L46 612 C66 612 80 622 86 640 L104 690 C132 694 150 712 150 746 L150 846 C150 858 142 866 130 866 L-130 866 C-142 866 -150 858 -150 846 Z" fill="url(#car)"/>
+    <path d="M-80 690 L-66 648 C-62 638 -56 634 -46 634 L46 634 C56 634 62 638 66 648 L80 690 Z" fill="#1c2a33"/>
+    <path d="M-70 682 L-60 652 L60 652 L70 682 Z" fill="#3e5866" opacity="0.6"/>
+    <rect x="-128" y="724" width="62" height="30" rx="15" fill="#fff6d8"/>
+    <rect x="66" y="724" width="62" height="30" rx="15" fill="#fff6d8"/>
+    <rect x="-52" y="770" width="104" height="26" rx="10" fill="#7a0d12"/>
+    <rect x="-150" y="820" width="300" height="20" fill="#8e0f16"/>
+    <rect x="-140" y="852" width="58" height="40" rx="12" fill="#0b0f12"/>
+    <rect x="82" y="852" width="58" height="40" rx="12" fill="#0b0f12"/>
+  </g>
+</svg>
