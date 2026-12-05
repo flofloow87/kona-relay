@@ -109,8 +109,23 @@
       const w = document.createElement('div'); w.className = 'cam';
       const img = document.createElement('img');
       const tok = s && s.attributes.access_token;
-      img.src = `/api/camera_proxy_stream/${id}?token=${encodeURIComponent(tok || '')}`;
-      img.onerror = () => { if (s && s.attributes.entity_picture) img.src = s.attributes.entity_picture + '&_t=' + Date.now(); };
+      if (H.native) {
+        // dans l'app : images fixes rafraîchies (le flux MJPEG ne passe pas par le relais de l'app)
+        const next = () => {
+          if (!img.isConnected && img._started) return;
+          img._started = true;
+          const cur = H.states[id], pic = cur && cur.attributes.entity_picture;
+          if (!pic) return setTimeout(next, 2000);
+          const n = new Image();
+          n.onload = () => { img.src = n.src; setTimeout(next, 1200); };
+          n.onerror = () => setTimeout(next, 3000);
+          n.src = pic + (pic.includes('?') ? '&' : '?') + '_t=' + Date.now();
+        };
+        next();
+      } else {
+        img.src = `/api/camera_proxy_stream/${id}?token=${encodeURIComponent(tok || '')}`;
+        img.onerror = () => { if (s && s.attributes.entity_picture) img.src = s.attributes.entity_picture + '&_t=' + Date.now(); };
+      }
       w.appendChild(img); body.appendChild(w);
     } else if (d === 'select' || d === 'input_select') {
       const box = document.createElement('div'); box.className = 'opts'; body.appendChild(box);

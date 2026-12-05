@@ -253,7 +253,10 @@ final class MaisonEngine: NSObject, ObservableObject {
             t.resume()
             // l'adresse locale doit répondre vite (sinon on passe par Internet)
             let limite: Double = i + 1 < urls.count ? 3 : 15
-            let chrono = Task { try? await Task.sleep(for: .seconds(limite)); t.cancel(with: .goingAway, reason: nil) }
+            let chrono = Task {
+                do { try await Task.sleep(for: .seconds(limite)) } catch { return }   // annulé : connexion réussie, on ne coupe rien
+                t.cancel(with: .goingAway, reason: nil)
+            }
             do {
                 let v = try await authentifier(t, jeton)
                 chrono.cancel()
