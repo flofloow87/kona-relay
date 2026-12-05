@@ -110,8 +110,8 @@ struct MaisonReglagesForm: View {
 struct MaisonJournal: View {
     @ObservedObject private var m = MaisonEngine.shared
     var body: some View {
-        List(Array(m.journal.reversed().enumerated()), id: \.offset) { _, l in
-            Text(l).font(.caption.monospaced()).textSelection(.enabled)
+        List(Array(m.journal.reversed().enumerated()), id: \.offset) { e in
+            Text(e.element).font(.caption.monospaced()).textSelection(.enabled)
         }
         .overlay { if m.journal.isEmpty { ContentUnavailableView("Rien pour l'instant", systemImage: "list.bullet.rectangle") } }
         .navigationTitle("Journal")

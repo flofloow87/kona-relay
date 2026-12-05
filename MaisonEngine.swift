@@ -128,11 +128,11 @@ final class MaisonEngine: NSObject, ObservableObject {
     }
 
     // MARK: Réglages
-    static var jeton: String? { Trousseau.lire("haToken") }
-    static var adresseLocale: String { UserDefaults.standard.string(forKey: "haLocal") ?? "" }
-    static var adresseExterne: String { UserDefaults.standard.string(forKey: "haExterne") ?? "" }
+    nonisolated static var jeton: String? { Trousseau.lire("haToken") }
+    nonisolated static var adresseLocale: String { UserDefaults.standard.string(forKey: "haLocal") ?? "" }
+    nonisolated static var adresseExterne: String { UserDefaults.standard.string(forKey: "haExterne") ?? "" }
     /// Adresse Internet par défaut : l'hôte des liens Home Assistant déjà configurés pour la Kona
-    static var externeParDefaut: String {
+    nonisolated static var externeParDefaut: String {
         for k in ["webhook", "haFolder", "cmdWebhook"] {
             if let s = UserDefaults.standard.string(forKey: k), let u = URL(string: s), u.scheme == "https", let h = u.host {
                 return "https://" + h + (u.port.map { ":\($0)" } ?? "")
@@ -140,7 +140,7 @@ final class MaisonEngine: NSObject, ObservableObject {
         }
         return ""
     }
-    static func normaliser(_ s: String) -> URL? {
+    nonisolated static func normaliser(_ s: String) -> URL? {
         var t = s.trimmingCharacters(in: .whitespacesAndNewlines)
         if t.isEmpty { return nil }
         if !t.contains("://") { t = "http://" + t }
