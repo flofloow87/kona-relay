@@ -60,6 +60,10 @@ struct ContentView: View {
     @AppStorage("carPhoto") private var carPhoto = true
     @StateObject private var meteo = Meteo.shared
     @Environment(\.scenePhase) private var phase
+    /// Retour au mode Maison (bouton en tête de la barre d'onglets)
+    let versMaison: (() -> Void)?
+
+    init(versMaison: (() -> Void)? = nil) { self.versMaison = versMaison }
 
     var body: some View {
         TimelineView(.everyMinute) { tl in
@@ -91,7 +95,7 @@ struct ContentView: View {
                             .padding(.horizontal, 16)
                             .transition(.move(edge: .bottom).combined(with: .opacity).combined(with: .scale(scale: 0.9)))
                     }
-                    KonaTabBar(sel: sel, badges: badges(tl.date)) { o in
+                    KonaTabBar(sel: sel, badges: badges(tl.date), maison: versMaison) { o in
                         if o == sel {
                             // deuxième appui : retour à la première page de l'onglet, en haut
                             withAnimation(.snappy(duration: 0.3)) { racine[o, default: 0] += 1 }
@@ -165,12 +169,35 @@ struct Pastille: Equatable {
 struct KonaTabBar: View {
     let sel: Onglet
     let badges: [Onglet: Pastille]
+    let maison: (() -> Void)?
     let choisir: (Onglet) -> Void
     @Namespace private var ns
+    @State private var tapMaison = 0
     @State private var taps: [Onglet: Int] = [:]
 
     var body: some View {
         HStack(spacing: 2) {
+            if let maison {
+                // passage au mode Maison, à la même place que l'onglet Voiture dans la barre Maison
+                Button {
+                    tapMaison += 1
+                    maison()
+                } label: {
+                    VStack(spacing: 4) {
+                        Image(systemName: "house")
+                            .font(.title3)
+                            .symbolEffect(.bounce, value: tapMaison)
+                            .frame(height: 24)
+                        Text("Maison").font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                    .foregroundStyle(Color.kSub)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PressStyle(scale: 0.92))
+                .accessibilityLabel("Passer au mode Maison")
+            }
             ForEach(Onglet.allCases) { o in
                 Button {
                     taps[o, default: 0] += 1

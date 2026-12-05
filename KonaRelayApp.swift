@@ -21,8 +21,8 @@ struct KonaRelayApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var delegate
     var body: some Scene {
         WindowGroup {
-            ContentView().environmentObject(BLERelay.shared).environmentObject(Store.shared)
-                .onOpenURL { BLERelay.shared.applyConfig($0) }
+            // mode Maison au lancement, mode Voiture (l'app Kona) depuis la barre d'onglets
+            RacineView().environmentObject(BLERelay.shared).environmentObject(Store.shared)
         }
     }
 }
