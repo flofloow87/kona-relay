@@ -43,11 +43,11 @@ final class MaisonScheme: NSObject, WKURLSchemeHandler {
     func webView(_ webView: WKWebView, start t: any WKURLSchemeTask) {
         guard let u = t.request.url else { t.didFailWithError(URLError(.badURL)); return }
         let p = u.path
-        if p == "/app/store.js" { repondre(t, 200, "text/javascript", engine?.store.script() ?? Data()); return }
+        if p == "/app/store.js" { repondre(t, 200, "text/javascript", engine?.store.script() ?? Data(), cache: "no-store"); return }
         if p.hasPrefix("/app/") { fichier(t, String(p.dropFirst(5))); return }
         if p.hasPrefix("/local/") { local(t, u); return }
         if p.hasPrefix("/api/") { api(t, u); return }
-        fichier(t, "index.html")
+        fichier(t, "index.html", cache: "no-store")
     }
 
     func webView(_ webView: WKWebView, stop t: any WKURLSchemeTask) {
@@ -84,13 +84,13 @@ final class MaisonScheme: NSObject, WKURLSchemeHandler {
     }
 
     // MARK: Fichiers de l'interface (dans l'app)
-    private func fichier(_ t: any WKURLSchemeTask, _ rel: String) {
+    private func fichier(_ t: any WKURLSchemeTask, _ rel: String, cache: String = "no-cache") {
         guard let web else { repondre(t, 500, "text/plain", Data("dossier web absent".utf8)); return }
         let f = web.appendingPathComponent(rel).standardizedFileURL
         guard f.path.hasPrefix(web.standardizedFileURL.path + "/"), let d = try? Data(contentsOf: f) else {
             repondre(t, 404, "text/plain", Data()); return
         }
-        repondre(t, 200, mime(rel), d)
+        repondre(t, 200, mime(rel), d, cache: cache)
     }
 
     // MARK: /local : cache sur le téléphone
