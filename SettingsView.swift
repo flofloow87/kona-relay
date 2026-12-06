@@ -120,7 +120,6 @@ struct SettingsView: View {
 
                 Section {
                     NavigationLink { EspNetworksView().environmentObject(r).konaPage() } label: { Label("Réseaux de l'ESP32", systemImage: "wifi.router") }
-                    NavigationLink { MaisonReglagesForm().konaPage() } label: { Label("Maison (Home Assistant)", systemImage: "house") }
                     if r.pendingCount > 0 {
                         LabeledContent("Sauvegardes en attente", value: "\(r.pendingCount)")
                     }

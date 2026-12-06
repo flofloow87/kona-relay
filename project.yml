@@ -15,37 +15,7 @@ targets:
   KonaRelay:
     type: application
     platform: iOS
-    sources:
-      - KonaRelayApp.swift
-      - BLERelay.swift
-      - RelayDonnees.swift
-      - RelayCommandes.swift
-      - RelayHA.swift
-      - KonaData.swift
-      - Store.swift
-      - Live.swift
-      - Shared.swift
-      - ContentView.swift
-      - SettingsView.swift
-      - HistoryViews.swift
-      - Insights.swift
-      - Batterie12View.swift
-      - StartIntent.swift
-      - Extras.swift
-      - KonaCar.swift
-      - KonaSilhouette.swift
-      - KonaPhoto.swift
-      - KonaPhoto.png
-      - Onglets.swift
-      - Apercus.swift
-      - Assets.xcassets
-      - MaisonEngine.swift
-      - MaisonScheme.swift
-      - MaisonView.swift
-      - MaisonReglages.swift
-      # interface du mode Maison (copiée telle quelle dans l'app, sous-dossiers compris)
-      - path: web
-        type: folder
+    sources: [KonaRelayApp.swift, BLERelay.swift, RelayDonnees.swift, RelayCommandes.swift, RelayHA.swift, KonaData.swift, Store.swift, Live.swift, Shared.swift, ContentView.swift, SettingsView.swift, HistoryViews.swift, Insights.swift, Batterie12View.swift, StartIntent.swift, Extras.swift, KonaCar.swift, KonaSilhouette.swift, KonaPhoto.swift, KonaPhoto.png, Onglets.swift, Apercus.swift, Assets.xcassets]
     dependencies:
       - target: KonaWidget
     entitlements:
@@ -59,11 +29,8 @@ targets:
     info:
       path: Info.plist
       properties:
-        CFBundleDisplayName: HA
+        CFBundleDisplayName: Kona
         LSRequiresIPhoneOS: true
-        NSAppTransportSecurity:
-          NSAllowsLocalNetworking: true
-        NSLocalNetworkUsageDescription: "Connexion directe à Home Assistant sur le réseau de la maison."
         UILaunchScreen: {}
         UIBackgroundModes: [bluetooth-central, location, fetch]
         BGTaskSchedulerPermittedIdentifiers: [fr.flo.konarelay.ha]

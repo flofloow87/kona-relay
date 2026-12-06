@@ -73,8 +73,8 @@ jobs:
           DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           cat > source.json <<JSON
           {"name": "Kona Relay", "identifier": "fr.flo.konarelay.source",
-           "apps": [{"name": "HA", "bundleIdentifier": "fr.flo.konarelay", "developerName": "Flo",
-             "localizedDescription": "La maison (dashboard Home Assistant) et la Kona Electric (relais Bluetooth vers Home Assistant).",
+           "apps": [{"name": "Kona", "bundleIdentifier": "fr.flo.konarelay", "developerName": "Flo",
+             "localizedDescription": "Relais Bluetooth de la Kona Electric vers Home Assistant.",
              "iconURL": "$R/AppIcon.png", "tintColor": "#7FE0BF",
              "versions": [{"version": "$VERSION", "buildVersion": "${{ github.run_number }}", "date": "$DATE",
                "downloadURL": "$R/KonaRelay.ipa", "size": $SIZE, "minOSVersion": "18.0"}],
