@@ -1,8 +1,8 @@
 {"name": "Kona Relay", "identifier": "fr.flo.konarelay.source",
  "apps": [{"name": "Kona", "bundleIdentifier": "fr.flo.konarelay", "developerName": "Flo",
    "localizedDescription": "Relais Bluetooth de la Kona Electric vers Home Assistant.",
-   "iconURL": "https://github.com/flofloow87/kona-relay/releases/download/build-46/AppIcon.png", "tintColor": "#7FE0BF",
-   "versions": [{"version": "3.0.46", "buildVersion": "46", "date": "2026-12-06T17:03:38Z",
-     "downloadURL": "https://github.com/flofloow87/kona-relay/releases/download/build-46/KonaRelay.ipa", "size": 5132658, "minOSVersion": "18.0"}],
+   "iconURL": "https://github.com/flofloow87/kona-relay/releases/download/build-47/AppIcon.png", "tintColor": "#7FE0BF",
+   "versions": [{"version": "3.0.47", "buildVersion": "47", "date": "2026-12-08T09:40:29Z",
+     "downloadURL": "https://github.com/flofloow87/kona-relay/releases/download/build-47/KonaRelay.ipa", "size": 5171106, "minOSVersion": "18.0"}],
    "appPermissions": {"entitlements": [], "privacy": {}}}],
  "news": []}
