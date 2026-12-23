@@ -205,8 +205,7 @@ final class BLERelay: NSObject, ObservableObject, CBCentralManagerDelegate, CBPe
         }
     }
 
-    /// Heure exacte pour l'horodatage des trajets. Renvoyée au premier message reçu : avant, la liaison
-    /// n'est pas toujours chiffrée et l'ESP32 (ws-2.9) ignore ce qui arrive en clair.
+    /// Heure exacte pour l'horodatage des trajets. Renvoyée au premier message reçu : la liaison est alors chiffrée à coup sûr.
     func envoyerHeure(_ p: CBPeripheral) {
         guard let a = ackChar else { return }
         p.writeValue(Data("time:\(Int64(Date().timeIntervalSince1970 * 1000))".utf8), for: a, type: .withoutResponse)
