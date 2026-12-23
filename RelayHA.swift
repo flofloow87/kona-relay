@@ -23,10 +23,12 @@ extension BLERelay {
         let d = e.lecture.flatMap { f.date(from: $0) ?? ISO8601DateFormatter().date(from: $0) } ?? Date()
         haSync = Date()
         if maison != e.recharge { maison = e.recharge }
+        suivreReglages()
         if let cur = data, cur.src != "ha", cur.date >= d { return }          // lecture Bluetooth plus récente
         var k = KonaData()
         k.soc = e.soc; k.socBms = e.socBms; k.kw = e.kw; k.volts = e.volts; k.v12d = e.v12
         k.tMin = e.tMin; k.tMax = e.tMax; k.odo = e.odo; k.gear = e.gear; k.charging = e.charging ?? false
+        k.aDem = e.recharge?.aDem
         k.date = d; k.src = "ha"
         let neuf = data?.date != d
         data = k

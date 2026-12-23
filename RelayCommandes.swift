@@ -63,6 +63,56 @@ extension BLERelay {
         }
     }
 
+    // MARK: Objectif et vitesse de charge (appliqués à la borne de la maison par Home Assistant)
+    /// Objectif de charge : gardé dans l'app (notification, heure d'arrivée) et envoyé comme limite de la borne.
+    /// L'envoi part 1 s après le dernier changement, pour ne pas envoyer chaque cran pendant le glissement.
+    func choisirLimite(_ pct: Int) {
+        let n = min(100, max(50, pct))
+        guard n != ud.integer(forKey: "socCible") else { return }
+        ud.set(n, forKey: "socCible")
+        limiteDemande = (n, Date())
+        limiteTask?.cancel()
+        guard ud.string(forKey: "cmdWebhook").flatMap({ URL(string: $0)?.scheme }) != nil else { return }   // sans Home Assistant : objectif local
+        let w = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.limiteDemande = (n, Date())
+            self.postCommand(["charge_maxi": n]) { ok in
+                self.st.note(ok ? "Limite de charge de la borne : \(n) %" : "Limite de charge \(n) % non envoyée")
+                self.show(ok ? "Objectif \(n) % envoyé à la borne" : "Objectif \(n) % : Home Assistant injoignable, borne inchangée")
+            }
+        }
+        limiteTask = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: w)
+    }
+
+    /// Vitesses proposées, plus celle réglée dans Home Assistant si elle n'est pas dans la liste
+    var vitesses: [Int] { Array(Set([8, 10, 13, 16, 20, 25, 32] + (ampMaxi.map { [$0] } ?? []))).sorted() }
+
+    /// Vitesse maxi de la borne (A) : celle demandée dans l'app pendant 2 min, sinon celle de Home Assistant
+    var ampMaxi: Int? {
+        if let d = ampDemande, Date().timeIntervalSince(d.date) < 120 { return d.a }
+        return maison?.aMaxi.map { Int($0.rounded()) }
+    }
+
+    func choisirAmpMaxi(_ a: Int) {
+        guard a != ampMaxi else { return }
+        ampDemande = (a, Date())
+        st.note("Recharge maison : vitesse maxi \(a) A")
+        postCommand(["ampere_maxi": a]) { ok in
+            self.show(ok ? "Vitesse maxi \(a) A demandée à Home Assistant" : "Vitesse maxi \(a) A : Home Assistant injoignable")
+            if !ok { self.ampDemande = nil }
+        }
+    }
+
+    /// Reprend la limite de Home Assistant quand elle a été changée ailleurs (dashboard), sauf si l'app vient d'en demander une autre
+    func suivreReglages() {
+        if let l = maison?.limite.map({ Int($0.rounded()) }), (50...100).contains(l) {
+            if let d = limiteDemande, Date().timeIntervalSince(d.date) < 120, d.pct != l { return }
+            limiteDemande = nil
+            if l != ud.integer(forKey: "socCible") { ud.set(l, forKey: "socCible") }
+        }
+    }
+
     func applyCadence(main: Int, extra: Int, drive: Int) {
         ud.set(main, forKey: "cfgMain"); ud.set(extra, forKey: "cfgExtra"); ud.set(drive, forKey: "cfgDrive")
         st.note("Cadences : \(main) s / \(extra) s / \(drive == 0 ? "pas de cadence en roulant" : "\(drive) s en roulant")")

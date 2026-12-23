@@ -126,7 +126,10 @@ class SCb : public NimBLEServerCallbacks {
     if (!l) { srv->disconnect(i.getConnHandle()); return; }
     // téléphone connu : chiffrement tout de suite ; inconnu : demande de code seulement si la fenêtre est ouverte
     if (i.isEncrypted() && i.isAuthenticated()) { if (!l->auth) authentifier(l); return finConnexion(); }
-    l->auth = false;                                      // numéro de connexion repris d'un téléphone parti sans onDisconnect
+    // ws-2.10 : numéro de connexion repris d'un téléphone parti sans onDisconnect -> le lien prend l'identité du nouveau
+    NimBLEAddress id = i.getIdAddress();
+    if (l->oublier && memcmp(l->adr.getVal(), id.getVal(), 6) != 0) { oublierAssociation(l->adr); l->oublier = false; }
+    l->auth = false; l->adr = id; l->ancien = connu(id);
     if (l->ancien || appairage()) { l->demande = true; NimBLEDevice::startSecurity(i.getConnHandle()); }
     finConnexion();
   }
@@ -161,7 +164,7 @@ class SCb : public NimBLEServerCallbacks {
       authentifier(l);
       return;
     }
-    if (i.isEncrypted()) l->oublier = true;               // associé sans code : refusé et effacé
+    if (i.isEncrypted()) { l->adr = i.getIdAddress(); l->oublier = true; }   // associé sans code : refusé et effacé
     codeDonne = false;
     srv->disconnect(i.getConnHandle());
   }

@@ -81,13 +81,14 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Stepper(value: $socCible, in: 50...100, step: 5) {
-                        LabeledContent("Prévenir à", value: "\(socCible) %")
+                    Stepper(value: Binding(get: { socCible }, set: { r.choisirLimite($0) }), in: 50...100, step: 5) {
+                        LabeledContent("Objectif", value: "\(socCible) %")
                     }
+                    if r.ampMaxi != nil { VitesseMaxi() }
                 } header: {
-                    Text("Recharge sur borne")
+                    Text("Recharge")
                 } footer: {
-                    Text("Notification quand la Kona atteint ce niveau, puis à la fin de la recharge. L'iPhone doit rester à portée Bluetooth de la voiture (quelques dizaines de mètres).")
+                    Text("À la maison, la borne s'arrête à l'objectif et ne dépasse pas la vitesse maxi. Sur une autre borne, l'objectif sert seulement à te prévenir : l'iPhone doit rester à portée Bluetooth de la voiture (quelques dizaines de mètres).")
                 }
 
                 Section {

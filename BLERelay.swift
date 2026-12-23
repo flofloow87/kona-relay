@@ -24,6 +24,9 @@ struct HARecharge: Decodable, Equatable {
     var w: Double?             // puissance tirée par la borne (W)
     var kwh: Double?           // énergie de la séance (kWh)
     var a: Double?             // ampérage réglé
+    var limite: Double?        // limite de charge de la borne (%), réglée par l'objectif de l'app
+    var aMaxi: Double?         // vitesse maxi réglée (A)
+    var aDem: Double?          // courant demandé par la batterie (A)
     var hcActif: Bool?
     var hcDebut: String?       // prochain début des heures creuses (ISO 8601)
     var branchee: Bool { ["connect", "charing", "error", "finish"].contains(borne ?? "") }
@@ -54,6 +57,9 @@ final class BLERelay: NSObject, ObservableObject, CBCentralManagerDelegate, CBPe
     @Published var haSync: Date?                  // dernière lecture réussie dans Home Assistant
     @Published var maison: HARecharge?            // recharge à la maison (etat.json)
     @Published var modeDemande: (mode: String, date: Date)?   // mode choisi dans l'app, en attente de Home Assistant
+    @Published var ampDemande: (a: Int, date: Date)?          // vitesse maxi choisie dans l'app, en attente de Home Assistant
+    var limiteDemande: (pct: Int, date: Date)?                // objectif choisi dans l'app, en attente de Home Assistant
+    var limiteTask: DispatchWorkItem?
     var haTimer: Timer?
     @Published var espNets: (m: String, p: [String], url: Bool)?
     var netQueue: [String] = []
