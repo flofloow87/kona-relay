@@ -59,6 +59,12 @@ final class Store: ObservableObject {
     private var unsaved = 0
     private let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("kona.json")
 
+    // Trajet et recharge en cours, avec les compteurs de départ : relus si iOS ferme l'app en route
+    private struct EnCours: Codable { var trip: Trip?; var charge: Charge?; var ced: Double?; var cec: Double?; var cecCharge: Double?; var kwhBase: Double; var date: Date }
+    private let urlCours = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("encours.json")
+    private var lastCours = Date.distantPast
+    private var recu = false                       // une lecture de la voiture est arrivée depuis le lancement
+
     init() {
         if let d = try? Data(contentsOf: url), let s = try? JSONDecoder().decode(Saved.self, from: d) {
             trips = s.trips; charges = s.charges; parking = s.parking; log = s.log
@@ -69,6 +75,37 @@ final class Store: ObservableObject {
         unsaved = 0
         let s = Saved(trips: trips, charges: charges, parking: parking, log: log)
         if let d = try? JSONEncoder().encode(s) { try? d.write(to: url, options: .atomic) }
+    }
+
+    /// Écrit le trajet / la recharge en cours, toutes les 30 s au plus ; efface le fichier quand il n'y a plus rien en cours
+    private func saveCours(force: Bool = false) {
+        guard curTrip != nil || curCharge != nil else {
+            if force { try? FileManager.default.removeItem(at: urlCours); lastCours = .distantPast }
+            return
+        }
+        guard force || Date().timeIntervalSince(lastCours) > 30 else { return }
+        lastCours = Date()
+        let e = EnCours(trip: curTrip, charge: curCharge, ced: cedStart, cec: cecStart, cecCharge: cecCharge, kwhBase: kwhBase, date: Date())
+        if let d = try? JSONEncoder().encode(e) { try? d.write(to: urlCours, options: .atomic) }
+    }
+
+    /// Au lancement (AppDelegate). Moins de 15 min : le trajet continue, terminé 3 min plus tard si la voiture ne répond pas.
+    /// Plus ancien : rangé dans l'historique tel qu'il était.
+    func reprendre() {
+        guard curTrip == nil, curCharge == nil, let d = try? Data(contentsOf: urlCours) else { return }
+        guard let e = try? JSONDecoder().decode(EnCours.self, from: d) else { try? FileManager.default.removeItem(at: urlCours); return }
+        curTrip = e.trip; curCharge = e.charge
+        cedStart = e.ced; cecStart = e.cec; cecCharge = e.cecCharge; kwhBase = e.kwhBase
+        if Date().timeIntervalSince(e.date) > 900 { terminerReprise(); return }
+        note("Reprise après fermeture de l'app par iOS")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 180) { [weak self] in
+            if let self, !self.recu { self.terminerReprise() }
+        }
+    }
+    private func terminerReprise() {
+        if curTrip != nil { finishTrip(nil, date: curTrip?.end) }
+        if curCharge != nil { finishCharge(prevenir: false) }
+        saveCours(force: true)
     }
 
     func note(_ t: String) {
@@ -98,7 +135,8 @@ final class Store: ObservableObject {
 
     // MARK: Détection des trajets et recharges
     func feed(_ k: KonaData, loc: CLLocation?) {
-        lastKw = k.kw
+        lastKw = k.kw; recu = true
+        defer { saveCours() }
         let moving = ["D", "R", "N"].contains(k.gear ?? "")
         let soc = k.soc ?? k.socBms
         if moving {
@@ -173,6 +211,7 @@ final class Store: ObservableObject {
         t.pts.append(GeoPt(lat: l.coordinate.latitude, lon: l.coordinate.longitude, kw: lastKw))
         if t.pts.count > 3000 { t.pts.removeFirst() }
         curTrip = t
+        saveCours()
     }
 
     func disconnected(_ loc: CLLocation?) {
@@ -180,9 +219,10 @@ final class Store: ObservableObject {
         if curCharge != nil { finishCharge() }
     }
 
-    private func finishTrip(_ loc: CLLocation?) {
+    private func finishTrip(_ loc: CLLocation?, date: Date? = nil) {
         guard let t = curTrip else { return }
         curTrip = nil; pSince = nil
+        saveCours(force: true)
         if (t.km ?? 0) >= 0.5 || t.minutes >= 2 {
             trips.insert(t, at: 0)
             if trips.count > 300 { trips.removeLast() }
@@ -190,22 +230,23 @@ final class Store: ObservableObject {
             BLERelay.shared.backup(trip: t)
         }
         let p = loc ?? lastPt
-        if let p { parking = Parking(lat: p.coordinate.latitude, lon: p.coordinate.longitude, date: Date()) }
-        else if let g = t.pts.last { parking = Parking(lat: g.lat, lon: g.lon, date: Date()) }
+        if let p { parking = Parking(lat: p.coordinate.latitude, lon: p.coordinate.longitude, date: date ?? Date()) }
+        else if let g = t.pts.last { parking = Parking(lat: g.lat, lon: g.lon, date: date ?? Date()) }
         save()
     }
 
-    private func finishCharge() {
+    private func finishCharge(prevenir: Bool = true) {
         guard let c = curCharge else { return }
         curCharge = nil; notChg = 0
+        saveCours(force: true)
         guard c.kwh >= 0.3 || c.end.timeIntervalSince(c.start) > 300 else { return }
         charges.insert(c, at: 0)
         if charges.count > 200 { charges.removeLast() }
         note("Fin de recharge : \(String(format: "%.1f", c.kwh)) kWh")
         save()
         BLERelay.shared.backup(charge: c)
-        BLERelay.shared.notify("+\(fr(c.kwh)) kWh en \(Int(c.end.timeIntervalSince(c.start) / 60)) min, SOC \(fr(c.socStart, 0)) → \(fr(c.socEnd, 0)) %",
-                               title: "🔌 Recharge terminée", id: "charge")
+        if prevenir { BLERelay.shared.notify("+\(fr(c.kwh)) kWh en \(Int(c.end.timeIntervalSince(c.start) / 60)) min, SOC \(fr(c.socStart, 0)) → \(fr(c.socEnd, 0)) %",
+                               title: "🔌 Recharge terminée", id: "charge") }
         if let la = c.lat, let lo = c.lon {
             let id = c.id
             CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: la, longitude: lo)) { pm, _ in

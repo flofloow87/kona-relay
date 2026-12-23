@@ -183,11 +183,17 @@ struct SettingsView: View {
 
                 Section {
                     LabeledContent("État", value: r.status)
+                    if r.nonAssocie {
+                        Button { r.associer() } label: { Label("Associer cet iPhone", systemImage: "iphone.radiowaves.left.and.right") }
+                    } else {
+                        Button { r.autoriserTelephone() } label: { Label("Autoriser un nouveau téléphone (5 min)", systemImage: "person.badge.key") }
+                            .disabled(!r.bleReady)
+                    }
                     Button("Oublier l'ESP32 et rechercher", role: .destructive) { r.forget() }
                 } header: {
                     Text("Bluetooth")
                 } footer: {
-                    Text("À la première commande en Bluetooth, l'iPhone demande le code d'appairage à 6 chiffres de l'ESP32.")
+                    Text("Pour associer un téléphone : appuie sur « Associer un telephone » dans Home Assistant (voiture au WiFi maison), ou sur le bouton ci-dessus depuis un iPhone déjà associé. Le nouveau téléphone a 5 min pour saisir le code à 6 chiffres de l'ESP32 (firmware ws-2.9).")
                 }
 
                 Section {
