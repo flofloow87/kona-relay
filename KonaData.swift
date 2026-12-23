@@ -8,7 +8,6 @@ struct KonaData: Codable, Equatable {
     var volts: Double?
     var amps: Double?
     var aDem: Double?        // courant maxi demandé par la batterie en charge (A), 0 hors charge
-    var kwMax: Double?       // puissance de charge que la batterie accepte à ce niveau et cette température (kW)
     var tModules: [Int]?     // températures des 4 modules de la batterie (°C)
     var tMin: Int?
     var tMax: Int?
@@ -54,19 +53,19 @@ struct KonaData: Codable, Equatable {
         }
         k.cec = u32(41); k.ced = u32(45)
         k.v12d = o["v12d"] as? Double
-        if let c = bytes("7E4 220105"), c.count >= 35 {
-            k.soc = Double(c[34]) / 2
-            k.kwMax = Double(UInt16(c[19]) << 8 | UInt16(c[20])) / 100
-        }
+        if let c = bytes("7E4 220105"), c.count >= 35 { k.soc = Double(c[34]) / 2 }
         if let p = bytes("7C6 22B002"), p.count >= 12 { k.odo = Int(p[9]) << 16 | Int(p[10]) << 8 | Int(p[11]) }
         k.gear = o["g"] as? String
         return k
     }
 
-    /// Puissance que la batterie accepte pendant une charge (kW) : courant demandé × tension
-    var kwDemande: Double? {
-        guard charging, let a = aDem, a > 0, let v = volts else { return nil }
-        return a * v / 1000
+    /// Ce qui limite la charge : la batterie (courant demandé atteint) ou, en charge rapide, la borne.
+    /// À la maison le chargeur de la voiture plafonne à 7 kW, sous la demande de la batterie (~10 kW) : rien à dire.
+    var limiteCharge: String? {
+        guard charging, let a = aDem, a > 0, let v = volts, let p = kw.map({ abs($0) }), p > 0.5 else { return nil }
+        let demande = a * v / 1000
+        if p >= demande * 0.9 { return "C'est la batterie qui limite la vitesse en ce moment." }
+        return demande > 15 ? "La batterie accepterait \(Int(demande.rounded())) kW : c'est la borne qui limite." : nil
     }
 }
 

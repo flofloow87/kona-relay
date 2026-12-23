@@ -35,9 +35,8 @@ struct RechargePage: View {
                         .animation(.snappy, value: soc)
                         ChargeBar(soc: soc, cible: Binding(get: { socCible }, set: { r.choisirLimite($0) }), charging: charge)
                         StatStrip(items: stats(d, charge))
-                        if charge, let p = d?.kwDemande {
-                            Text("La batterie accepte jusqu'à \(fr(p, 0)) kW en ce moment.")
-                                .font(.caption).foregroundStyle(Color.kSub)
+                        if charge, let t = d?.limiteCharge {
+                            Text(t).font(.caption).foregroundStyle(Color.kSub)
                         }
                     }
                     .modifier(Reveal(on: shown, delay: 0.08))
@@ -405,9 +404,8 @@ struct SantePage: View {
             (v12.map { "\(fr($0, 2)) V" } ?? "—", d?.v12d != nil ? "12 V mesuré" : "12 V", bas ? Color.kRed : Color.primary),
             (d?.odo.map { "\($0.formatted())" } ?? "—", "Kilomètres", Color.primary),
         ]
-        // reçu en Bluetooth seulement : puissance de charge acceptée et température de chaque module
-        let detail: [String] = [d?.kwMax.map { "Charge acceptée : \(fr($0, 0)) kW" },
-                      d?.tModules.map { "Modules : " + $0.map { "\($0)" }.joined(separator: " · ") + " °C" }].compactMap { $0 }
+        // température de chaque module (reçue en Bluetooth seulement)
+        let modules: String? = d?.tModules.map { "Modules : " + $0.map { "\($0)" }.joined(separator: " · ") + " °C" }
         NavigationStack {
             ScrollView {
                 VStack(spacing: 24) {
@@ -415,9 +413,7 @@ struct SantePage: View {
                     Card {
                         VStack(alignment: .leading, spacing: 10) {
                             StatStrip(items: items)
-                            if !detail.isEmpty {
-                                Text(detail.joined(separator: "\n")).font(.caption).foregroundStyle(Color.kSub)
-                            }
+                            if let modules { Text(modules).font(.caption).foregroundStyle(Color.kSub) }
                         }
                     }
                     .modifier(Reveal(on: shown, delay: 0.08))
