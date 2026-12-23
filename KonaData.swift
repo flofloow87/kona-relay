@@ -7,6 +7,9 @@ struct KonaData: Codable, Equatable {
     var kw: Double?
     var volts: Double?
     var amps: Double?
+    var aDem: Double?        // courant maxi demandé par la batterie en charge (A), 0 hors charge
+    var kwMax: Double?       // puissance de charge que la batterie accepte à ce niveau et cette température (kW)
+    var tModules: [Int]?     // températures des 4 modules de la batterie (°C)
     var tMin: Int?
     var tMax: Int?
     var v12: Double?
@@ -36,6 +39,10 @@ struct KonaData: Codable, Equatable {
         k.amps = cur; k.volts = v; k.kw = cur * v / 1000
         k.tMax = Int(Int8(bitPattern: b[17])); k.tMin = Int(Int8(bitPattern: b[18]))
         k.v12 = Double(b[32]) / 10
+        k.aDem = Double(UInt16(b[10]) << 8 | UInt16(b[11])) / 10
+        k.tModules = b[19...22].map { Int(Int8(bitPattern: $0)) }
+        // vitesse d'après le régime moteur (65,35 tr/min par km/h, calé sur le GPS) ; remplacée par celle du GPS s'il est à jour
+        if b.count >= 58 { k.speed = Int((abs(Double(Int16(bitPattern: UInt16(b[56]) << 8 | UInt16(b[57])))) / 65.35).rounded()) }
         // Le bit 0x80 de l'octet 12 ne s'allume pas en charge AC (19/11 : 03 en charge comme à l'arrêt) :
         // en charge aussi si le courant BMS est négatif (< -1 A) voiture arrêtée (rapport ni D, ni R, ni N)
         let g = o["g"] as? String ?? ""
@@ -47,10 +54,19 @@ struct KonaData: Codable, Equatable {
         }
         k.cec = u32(41); k.ced = u32(45)
         k.v12d = o["v12d"] as? Double
-        if let c = bytes("7E4 220105"), c.count >= 35 { k.soc = Double(c[34]) / 2 }
+        if let c = bytes("7E4 220105"), c.count >= 35 {
+            k.soc = Double(c[34]) / 2
+            k.kwMax = Double(UInt16(c[19]) << 8 | UInt16(c[20])) / 100
+        }
         if let p = bytes("7C6 22B002"), p.count >= 12 { k.odo = Int(p[9]) << 16 | Int(p[10]) << 8 | Int(p[11]) }
         k.gear = o["g"] as? String
         return k
+    }
+
+    /// Puissance que la batterie accepte pendant une charge (kW) : courant demandé × tension
+    var kwDemande: Double? {
+        guard charging, let a = aDem, a > 0, let v = volts else { return nil }
+        return a * v / 1000
     }
 }
 

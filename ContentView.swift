@@ -469,6 +469,7 @@ struct RechargeMaison: View {
                     ForEach(ModeRecharge.allCases) { o in Label(o.label, systemImage: o.icone).tag(Optional(o)) }
                 }
                 .pickerStyle(.segmented)
+                if r.ampMaxi != nil { VitesseMaxi().font(.subheadline) }
                 Text(explication(mode, m)).font(.caption).foregroundStyle(Color.kSub)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -479,12 +480,27 @@ struct RechargeMaison: View {
     private func explication(_ mode: ModeRecharge?, _ m: HARecharge?) -> String {
         switch mode {
         case .solaire: return "Suit la production solaire (à partir de 8 A)."
-        case .pleine: return "Charge tout de suite, jusqu'à 32 A selon la consommation de la maison."
+        case .pleine: return "Charge tout de suite, jusqu'à \(r.ampMaxi ?? 32) A selon la consommation de la maison."
         case .hc:
             if m?.hcActif == true { return "Heures creuses en cours : pleine charge." }
             let debut = m?.hcDebut.flatMap(DateISO.lire)
             return "Attend les heures creuses" + (debut.map { ", reprise à \($0.formatted(date: .omitted, time: .shortened))." } ?? ".")
         case nil: return "Choisis un mode : il est appliqué par Home Assistant."
+        }
+    }
+}
+
+/// Vitesse de charge maxi de la borne de la maison (onglet Recharge et Réglages)
+struct VitesseMaxi: View {
+    @EnvironmentObject var r: BLERelay
+
+    var body: some View {
+        LabeledContent("Vitesse maxi") {
+            Picker("Vitesse maxi", selection: Binding(get: { r.ampMaxi ?? 32 }, set: { r.choisirAmpMaxi($0) })) {
+                ForEach(r.vitesses, id: \.self) { a in Text("\(a) A · \(fr(Double(a) * 0.23)) kW").tag(a) }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
         }
     }
 }

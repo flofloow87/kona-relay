@@ -33,8 +33,12 @@ struct RechargePage: View {
                             Text("%").font(.title2.weight(.medium)).foregroundStyle(Color.kSub)
                         }
                         .animation(.snappy, value: soc)
-                        ChargeBar(soc: soc, cible: $socCible, charging: charge)
+                        ChargeBar(soc: soc, cible: Binding(get: { socCible }, set: { r.choisirLimite($0) }), charging: charge)
                         StatStrip(items: stats(d, charge))
+                        if charge, let p = d?.kwDemande {
+                            Text("La batterie accepte jusqu'à \(fr(p, 0)) kW en ce moment.")
+                                .font(.caption).foregroundStyle(Color.kSub)
+                        }
                     }
                     .modifier(Reveal(on: shown, delay: 0.08))
                     if RechargeMaison.visible(r, now: now) {
@@ -156,13 +160,14 @@ struct RechargePage: View {
     }
 }
 
-/// Grande batterie façon Tesla : niveau, objectif réglable (glisser ou toucher la barre), reflet qui défile en charge
+/// Grande batterie façon Tesla : niveau, objectif réglable (glisser sur la barre), reflet qui défile en charge.
+/// L'objectif arrête la borne de la maison : un simple toucher ou un défilement ne doit pas le changer.
 struct ChargeBar: View {
     let soc: Double?
     @Binding var cible: Int
     let charging: Bool
     @State private var shown = false
-    @State private var glisse = false
+    @GestureState private var glisse = false
     @Environment(\.accessibilityReduceMotion) private var reduce
 
     static let plage = 50...100      // comme le réglage « Prévenir à »
@@ -200,14 +205,15 @@ struct ChargeBar: View {
                     .allowsHitTesting(false)
                 }
                 .contentShape(Rectangle().inset(by: -12))
-                .gesture(DragGesture(minimumDistance: 0)
-                    .onChanged { v in
-                        // un geste surtout vertical reste pour le défilement de la page
-                        if !glisse && abs(v.translation.height) > abs(v.translation.width) + 4 { return }
-                        glisse = true
-                        regler(v.location.x / max(w, 1))
+                .gesture(DragGesture(minimumDistance: 10)
+                    // un geste surtout vertical reste pour le défilement de la page
+                    .updating($glisse) { v, actif, _ in
+                        if abs(v.translation.width) > abs(v.translation.height) { actif = true }
                     }
-                    .onEnded { _ in glisse = false })
+                    .onChanged { v in
+                        if !glisse && abs(v.translation.width) <= abs(v.translation.height) { return }
+                        regler(v.location.x / max(w, 1))
+                    })
             }
             .frame(height: 38)
             HStack {
@@ -399,11 +405,22 @@ struct SantePage: View {
             (v12.map { "\(fr($0, 2)) V" } ?? "—", d?.v12d != nil ? "12 V mesuré" : "12 V", bas ? Color.kRed : Color.primary),
             (d?.odo.map { "\($0.formatted())" } ?? "—", "Kilomètres", Color.primary),
         ]
+        // reçu en Bluetooth seulement : puissance de charge acceptée et température de chaque module
+        let detail: [String] = [d?.kwMax.map { "Charge acceptée : \(fr($0, 0)) kW" },
+                      d?.tModules.map { "Modules : " + $0.map { "\($0)" }.joined(separator: " · ") + " °C" }].compactMap { $0 }
         NavigationStack {
             ScrollView {
                 VStack(spacing: 24) {
                     PageTitle(titre: "Santé", sous: "Batteries, mesures et entretien").modifier(Reveal(on: shown, delay: 0))
-                    Card { StatStrip(items: items) }.modifier(Reveal(on: shown, delay: 0.08))
+                    Card {
+                        VStack(alignment: .leading, spacing: 10) {
+                            StatStrip(items: items)
+                            if !detail.isEmpty {
+                                Text(detail.joined(separator: "\n")).font(.caption).foregroundStyle(Color.kSub)
+                            }
+                        }
+                    }
+                    .modifier(Reveal(on: shown, delay: 0.08))
                     MenuSection(titre: "Batteries") {
                         MenuLink(icon: "bolt.batteryblock", title: "Batterie haute tension", sub: "État de santé et capacité") {
                             SOHView().environmentObject(r)
