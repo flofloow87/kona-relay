@@ -95,6 +95,8 @@ final class Store: ObservableObject {
         guard curTrip == nil, curCharge == nil, let d = try? Data(contentsOf: urlCours) else { return }
         guard let e = try? JSONDecoder().decode(EnCours.self, from: d) else { try? FileManager.default.removeItem(at: urlCours); return }
         curTrip = e.trip; curCharge = e.charge
+        // trajet repris après une coupure Bluetooth : l'ancienne version peut encore être dans l'historique
+        trips.removeAll { $0.id == e.trip?.id }; charges.removeAll { $0.id == e.charge?.id }
         cedStart = e.ced; cecStart = e.cec; cecCharge = e.cecCharge; kwhBase = e.kwhBase
         if Date().timeIntervalSince(e.date) > 900 { terminerReprise(); return }
         note("Reprise après fermeture de l'app par iOS")

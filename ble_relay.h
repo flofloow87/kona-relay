@@ -125,9 +125,13 @@ class SCb : public NimBLEServerCallbacks {
     Lien* l = prendre(i);
     if (!l) { srv->disconnect(i.getConnHandle()); return; }
     // téléphone connu : chiffrement tout de suite ; inconnu : demande de code seulement si la fenêtre est ouverte
-    if (i.isEncrypted() && i.isAuthenticated()) { if (!l->auth) authentifier(l); }
-    else if (l->ancien || appairage()) { l->demande = true; NimBLEDevice::startSecurity(i.getConnHandle()); }
-    if (visible() && lien(0xFFFF)) NimBLEDevice::startAdvertising();   // un inconnu connecté ne doit pas masquer l'ESP32 à l'iPhone
+    if (i.isEncrypted() && i.isAuthenticated()) { if (!l->auth) authentifier(l); return finConnexion(); }
+    l->auth = false;                                      // numéro de connexion repris d'un téléphone parti sans onDisconnect
+    if (l->ancien || appairage()) { l->demande = true; NimBLEDevice::startSecurity(i.getConnHandle()); }
+    finConnexion();
+  }
+  static void finConnexion() {                            // un inconnu connecté ne doit pas masquer l'ESP32 à l'iPhone
+    if (visible() && lien(0xFFFF)) NimBLEDevice::startAdvertising();
   }
   void onDisconnect(NimBLEServer*, NimBLEConnInfo& i, int) override {
     Lien* l = lien(i.getConnHandle());
@@ -144,6 +148,8 @@ class SCb : public NimBLEServerCallbacks {
   uint32_t onPassKeyDisplay() override {
     if (!appairage()) return esp_random() % 1000000;      // hors fenêtre : code au hasard, jamais le vrai
     essais = essais + 1; codeDonne = true;
+    // iPhone qui avait « oublié » l'ESP32 : NimBLE vient d'effacer l'ancienne association, c'est un nouveau téléphone
+    for (Lien& l : liens) if (l.h != 0xFFFF && !l.auth) l.ancien = connu(l.adr);
     return KR_PASSKEY;
   }
   void onAuthenticationComplete(NimBLEConnInfo& i) override {
@@ -191,8 +197,7 @@ class CCb : public NimBLECharacteristicCallbacks {
     if (!l) return;
     l->sub = v & 1;
     if (!l->sub) { if (l->h == conn) ready = false; return; }
-    if (l->auth) servir(l->h);
-    else if (i.isEncrypted() && i.isAuthenticated()) authentifier(l);
+    if (i.isEncrypted() && i.isAuthenticated()) authentifier(l);   // l'état du lien fait foi, pas l->auth
   }
 };
 

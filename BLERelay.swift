@@ -224,6 +224,7 @@ final class BLERelay: NSObject, ObservableObject, CBCentralManagerDelegate, CBPe
                 if (o["ack"] as? String) != "assoc" {                 // l'ESP32 parle à cet iPhone : associé, liaison chiffrée
                     if nonAssocie {
                         nonAssocie = false; connected = true; status = "Connecté en Bluetooth"
+                        lm.startUpdatingLocation()
                         st.note("iPhone associé à l'ESP32"); show("iPhone associé à l'ESP32 ✓")
                     }
                     if !heureEnvoyee { heureEnvoyee = true; envoyerHeure(p) }
