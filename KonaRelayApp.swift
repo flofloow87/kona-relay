@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ app: UIApplication,
                      didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         _ = BLERelay.shared
+        Store.shared.reprendre()                       // trajet ou recharge en cours si iOS avait fermé l'app
         BGTaskScheduler.shared.register(forTaskWithIdentifier: BLERelay.haTask, using: nil) { task in
             BLERelay.scheduleHA()
             let t = Task { await BLERelay.shared.fetchHA(); task.setTaskCompleted(success: true) }
@@ -22,7 +23,7 @@ struct KonaRelayApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView().environmentObject(BLERelay.shared).environmentObject(Store.shared)
-                .onOpenURL { BLERelay.shared.applyConfig($0) }
+                .onOpenURL { BLERelay.shared.demanderConfig($0) }
         }
     }
 }

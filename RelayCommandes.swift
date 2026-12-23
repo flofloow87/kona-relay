@@ -101,13 +101,43 @@ extension BLERelay {
             otaProgress = nil
             st.note(ok ? "Firmware installé, redémarrage de l'ESP32" : "Échec de la mise à jour (\(o["got"] ?? "?") octets reçus)")
             show(ok ? "Firmware installé, l'ESP32 redémarre ✓" : "Échec de la mise à jour, réessaie")
+        case "assoc":                               // ws-2.9 : iPhone inconnu, l'ESP32 n'envoie rien et va couper
+            guard !nonAssocie else { return }
+            nonAssocie = true; connected = false
+            status = "iPhone non associé"
+            lm.stopUpdatingLocation()
+            st.note("L'ESP32 ne connaît pas cet iPhone (Réglages > Bluetooth)")
+            show("iPhone non associé à l'ESP32 : voir Réglages > Bluetooth")
+        case "pair":
+            st.note("Association d'un nouveau téléphone ouverte 5 min")
+            show("Nouveau téléphone autorisé pendant 5 min ✓")
+        case "?":
+            show("L'ESP32 ne connaît pas cette demande (firmware à mettre à jour)")
         default:
             let c = KonaCommand(rawValue: ack)
             if c == busy { busy = nil }
+            if o["why"] as? String == "roule" {     // ws-2.9 : klaxon, phares et verrouillage refusés en D, R ou N
+                st.note("\(c?.label ?? ack) : refusé, voiture en marche")
+                show("\(c?.label ?? ack) refusé : voiture en D, R ou N")
+                return
+            }
             if ok, let c { done = CmdDone(c: c, date: Date()) }
             st.note("\(c?.label ?? ack) : \(ok ? "OK" : "pas de réponse de la voiture")")
             show(ok ? "\(c?.label ?? ack) ✓" : "\(c?.label ?? ack) : la voiture n'a pas répondu")
         }
+    }
+
+    // MARK: Association d'un téléphone (ws-2.9)
+    /// Depuis un iPhone déjà associé : l'ESP32 en accepte un autre pendant 5 min
+    func autoriserTelephone() {
+        guard bleReady, let p = peripheral, let ch = cmdChar else { show("ESP32 non connecté en Bluetooth"); return }
+        p.writeValue(Data("pair".utf8), for: ch, type: .withResponse)
+    }
+    /// Cet iPhone n'est pas associé : nouvelle tentative, pendant que l'association est ouverte
+    func associer() {
+        guard let p = peripheral else { kick(); return }
+        if p.state == .connected { reessai = true; cm.cancelPeripheralConnection(p) } else { cm.connect(p) }
+        show("Recherche de l'ESP32, code à 6 chiffres à saisir")
     }
 
     // MARK: Mise à jour du firmware par Bluetooth

@@ -293,6 +293,8 @@ private struct MaKonaFile: Decodable {
     struct Ecu: Decodable, Identifiable { var id: String; var nom: String; var version: String }
     struct Dtc: Decodable, Hashable { var code: String; var ecu: String }
     var fw: String?; var vin: String?; var ecus: [Ecu]; var invDate: String?; var dtc: [Dtc]; var dtcDate: String?
+    var dtcLus: Int?; var dtcTotal: Int?; var dtcNonLus: [String]?      // calculateurs qui ont répondu au dernier contrôle
+    var partiel: Bool { if let l = dtcLus, let t = dtcTotal { return l < t }; return false }
 }
 private struct SOHPts: Decodable { struct P: Decodable { var d: String; var soh: Double }; var hist: [P] }
 
@@ -340,11 +342,15 @@ struct MaKonaView: View {
                 if let l = f?.dtc, !l.isEmpty {
                     ForEach(l, id: \.self) { d in LabeledContent(d.code, value: d.ecu) }
                 } else {
-                    Label(f == nil ? "Chargement…" : "Aucun code défaut", systemImage: f == nil ? "hourglass" : "checkmark.circle.fill")
+                    Label(f == nil ? "Chargement…" : f?.partiel == true ? "Aucun code sur les calculateurs lus" : "Aucun code défaut",
+                          systemImage: f == nil ? "hourglass" : "checkmark.circle.fill")
                         .foregroundStyle(f == nil ? Color.secondary : Color.kTeal)
                 }
+                if let l = f?.dtcLus, let t = f?.dtcTotal { LabeledContent("Calculateurs lus", value: "\(l) sur \(t)") }
             } header: { Text("Codes défaut") } footer: {
-                if let d = f?.dtcDate { Text("Dernier contrôle le \(date(d)).") }
+                if let d = f?.dtcDate {
+                    Text("Dernier contrôle le \(date(d))." + ((f?.dtcNonLus).flatMap { $0.isEmpty ? nil : " Pas de réponse : \($0.joined(separator: ", "))." } ?? ""))
+                }
             }
         }.konaRows() }
         .navigationTitle("Ma Kona")

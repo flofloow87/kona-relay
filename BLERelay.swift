@@ -44,6 +44,9 @@ final class BLERelay: NSObject, ObservableObject, CBCentralManagerDelegate, CBPe
     @Published var hasGPS = false
     @Published var tripSync: Date?                // dernier trajet synchronisé par Bluetooth
     @Published var otaProgress: Double?           // mise à jour du firmware en cours (0…1)
+    @Published var nonAssocie = false             // l'ESP32 ne connaît pas cet iPhone (association à faire)
+    var reessai = false                           // association demandée depuis les réglages : reconnexion immédiate
+    var heureEnvoyee = false                      // heure renvoyée une fois la liaison chiffrée
     @Published var eco = false                    // économie : batterie de l'iPhone faible
     @Published var pendingCount = 0               // sauvegardes en attente (zone blanche)
     var depart: Date?                     // début du trajet (portail/garage affichés 10 min)
@@ -155,6 +158,15 @@ final class BLERelay: NSObject, ObservableObject, CBCentralManagerDelegate, CBPe
         Live.end()
         if let k = data { widgetSave(k); WidgetCenter.shared.reloadAllTimelines() }
         lm.stopUpdatingLocation()      // GPS seulement pendant la connexion à l'ESP
+        if nonAssocie && !reessai {    // inconnu de l'ESP32 : il coupe la liaison, inutile d'insister toutes les minutes
+            status = "iPhone non associé"
+            DispatchQueue.main.asyncAfter(deadline: .now() + 300) { [weak self] in
+                guard let self, self.nonAssocie, p.state == .disconnected, p.identifier == self.peripheral?.identifier else { return }
+                self.cm.connect(p)
+            }
+            return
+        }
+        reessai = false
         c.connect(p)
     }
 
@@ -172,9 +184,8 @@ final class BLERelay: NSObject, ObservableObject, CBCentralManagerDelegate, CBPe
         cmdChar = s.characteristics?.first(where: { $0.uuid == Self.cmd })
         ackChar = s.characteristics?.first(where: { $0.uuid == Self.ack })
         otaChar = s.characteristics?.first(where: { $0.uuid == Self.ota })
-        if let a = ackChar {                       // heure exacte pour l'horodatage des trajets
-            p.writeValue(Data("time:\(Int64(Date().timeIntervalSince1970 * 1000))".utf8), for: a, type: .withoutResponse)
-        }
+        heureEnvoyee = false
+        envoyerHeure(p)
         guard let ch = s.characteristics?.first(where: { $0.uuid == Self.dat }) else { return }
         buf.removeAll()
         p.setNotifyValue(true, for: ch)
@@ -185,13 +196,19 @@ final class BLERelay: NSObject, ObservableObject, CBCentralManagerDelegate, CBPe
     func peripheral(_ p: CBPeripheral, didUpdateNotificationStateFor ch: CBCharacteristic, error: Error?) {
         guard ch.uuid == Self.dat else { return }
         let was = connected
-        connected = ch.isNotifying
-        status = connected ? "Connecté en Bluetooth" : "En attente de la Kona"
+        connected = ch.isNotifying && !nonAssocie           // non associé : « connecté » seulement quand l'ESP32 envoie des données
+        status = connected ? "Connecté en Bluetooth" : nonAssocie ? "iPhone non associé" : "En attente de la Kona"
         if connected && !was {
             st.note("Connecté à l'ESP32"); notify("Kona connectée, relais actif")
             // cadences réglées pendant que l'ESP32 n'était pas joignable en Bluetooth
             if ud.bool(forKey: "cfgPending"), let c = cmdChar { p.writeValue(Data(cadenceCmd.utf8), for: c, type: .withResponse) }
         }
+    }
+
+    /// Heure exacte pour l'horodatage des trajets. Renvoyée au premier message reçu : la liaison est alors chiffrée à coup sûr.
+    func envoyerHeure(_ p: CBPeripheral) {
+        guard let a = ackChar else { return }
+        p.writeValue(Data("time:\(Int64(Date().timeIntervalSince1970 * 1000))".utf8), for: a, type: .withoutResponse)
     }
 
     func peripheral(_ p: CBPeripheral, didUpdateValueFor ch: CBCharacteristic, error: Error?) {
@@ -204,6 +221,14 @@ final class BLERelay: NSObject, ObservableObject, CBCentralManagerDelegate, CBPe
             guard !d.isEmpty else { continue }
             var complete = false, roule = false                 // lecture complète, voiture en D ou R
             if let o = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] {
+                if (o["ack"] as? String) != "assoc" {                 // l'ESP32 parle à cet iPhone : associé, liaison chiffrée
+                    if nonAssocie {
+                        nonAssocie = false; connected = true; status = "Connecté en Bluetooth"
+                        lm.startUpdatingLocation()
+                        st.note("iPhone associé à l'ESP32"); show("iPhone associé à l'ESP32 ✓")
+                    }
+                    if !heureEnvoyee { heureEnvoyee = true; envoyerHeure(p) }
+                }
                 if let ack = o["ack"] as? String { handleAck(ack, ok: o["ok"] as? Bool ?? false, o); continue }
                 if let kind = o["trip"] as? String { relayTrip(d, ack: kind == "done" ? "done" : "\(o["part"] ?? "")", p: p); continue }
                 if var k = KonaData.decode(d) {

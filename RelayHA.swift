@@ -43,15 +43,41 @@ extension BLERelay {
         try? BGTaskScheduler.shared.submit(r)
     }
 
-    /// Lien konarelay://config?w=…&c=…&f=… (page « Configurer l'app iPhone » de Home Assistant)
-    func applyConfig(_ url: URL) {
+    /// Lien konarelay://config?w=…&c=…&f=… (page « Configurer l'app iPhone » de Home Assistant).
+    /// N'importe quelle page web peut ouvrir ce lien : rien n'est enregistré sans confirmation, avec les serveurs affichés.
+    func demanderConfig(_ url: URL) {
         guard url.scheme == "konarelay", let q = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems else { return }
-        var n = 0
-        for (k, key) in [("w", "webhook"), ("c", "cmdWebhook"), ("f", "haFolder")] {
-            if let v = q.first(where: { $0.name == k })?.value, v.hasPrefix("https://") { ud.set(v, forKey: key); n += 1 }
+        var neuf: [(cle: String, nom: String, url: String, hote: String)] = []
+        for (k, cle, nom) in [("w", "webhook", "Données et position"), ("c", "cmdWebhook", "Commandes"), ("f", "haFolder", "Dossier de l'app")] {
+            guard let v = q.first(where: { $0.name == k })?.value, v.hasPrefix("https://"),
+                  let h = URLComponents(string: v)?.host, !h.isEmpty else { continue }
+            neuf.append((cle, nom, v, h))
         }
-        st.note("Configuration importée (\(n) adresses)")
-        show(n > 0 ? "Configuration importée ✓" : "Lien de configuration invalide")
+        guard !neuf.isEmpty else { show("Lien de configuration invalide"); return }
+        let lignes = neuf.map { a -> String in
+            let avant = ud.string(forKey: a.cle).flatMap { URLComponents(string: $0)?.host } ?? ""
+            return "\(a.nom) : \(a.hote)" + (avant.isEmpty || avant == a.hote ? "" : " (avant : \(avant))")
+        }
+        let al = UIAlertController(title: "Changer les adresses Home Assistant ?",
+                                   message: lignes.joined(separator: "\n") + "\n\nN'accepte que si tu viens de toucher « Configurer l'app iPhone » dans ton Home Assistant.",
+                                   preferredStyle: .alert)
+        al.addAction(UIAlertAction(title: "Annuler", style: .cancel) { _ in self.st.note("Lien de configuration refusé") })
+        al.addAction(UIAlertAction(title: "Changer", style: .default) { _ in
+            for a in neuf { self.ud.set(a.url, forKey: a.cle) }
+            self.st.note("Configuration importée (\(neuf.count) adresses)")
+            self.show("Configuration importée ✓")
+        })
+        presenter(al, essais: 20)
+    }
+
+    /// Affiche une alerte par-dessus l'écran visible (feuille ouverte comprise) ; l'écran n'est pas toujours prêt au lancement
+    private func presenter(_ al: UIAlertController, essais: Int) {
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first { $0.activationState == .foregroundActive }
+        var vc = scene?.windows.first { $0.isKeyWindow }?.rootViewController
+        while let p = vc?.presentedViewController, !p.isBeingDismissed { vc = p }
+        if let vc, !(vc is UIAlertController), !vc.isBeingPresented { vc.present(al, animated: true); return }
+        guard essais > 0 else { show("Ferme la fenêtre ouverte puis retouche le lien de configuration"); return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self.presenter(al, essais: essais - 1) }
     }
 
     /// Lit un fichier JSON du dossier de l'app sur Home Assistant
