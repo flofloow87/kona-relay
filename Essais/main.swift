@@ -1,0 +1,63 @@
+import Foundation
+
+// Essais des calculs des graphiques, sans iPhone : TZ=Europe/Paris swiftc Courbes.swift Essais/main.swift -o /tmp/essais && /tmp/essais
+var rates = 0
+func verifier(_ nom: String, _ ok: Bool, _ detail: @autoclosure () -> String = "") {
+    if !ok { rates += 1 }
+    print("\(ok ? "ok" : "RATÉ") \(nom)\(ok ? "" : " : " + detail())")
+}
+func date(_ s: String) -> Double {
+    let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd HH:mm:ss"; f.locale = Locale(identifier: "en_US_POSIX")
+    return f.date(from: s)!.timeIntervalSince1970
+}
+
+// recherche
+let xs = [1.0, 2, 4, 8]
+verifier("rang", [0.5, 1, 3, 8, 9].map { rang(xs, $0) } == [0, 0, 2, 3, 4])
+verifier("plus proche", [0, 2.9, 3.1, 6, 99].map { plusProche(xs, $0)! } == [0, 1, 2, 2, 3])
+verifier("plus proche, vide", plusProche([], 1) == nil)
+
+// zoom et déplacement
+let t = 0.0...100.0
+verifier("vue bornée à gauche", borner(-20, 10, t) == 0...10)
+verifier("vue bornée à droite", borner(98, 10, t) == 90...100)
+verifier("vue entière", borner(0, 100, t) == nil && borner(3, 200, t) == nil)
+
+// mesures : toutes si elles tiennent, sinon les pics restent visibles
+let n = 5000
+let mx = (0..<n).map(Double.init), mv = mx.map { $0 == 3333 ? 15.0 : 12 + 0.1 * sin($0 / 50) }
+let tout = mesuresVisibles(mx, mv, 0...Double(n), tranches: 200)
+verifier("tri", tout.count <= 402 && tout.contains(3333) && tout == tout.sorted() && Set(tout).count == tout.count, "\(tout.count)")
+verifier("zoom : toutes les mesures, plus une de chaque côté", mesuresVisibles(mx, mv, 100...200, tranches: 200) == Array(99...200), "\(mesuresVisibles(mx, mv, 100...200, tranches: 200).count)")
+verifier("hors des mesures", mesuresVisibles(mx, mv, 6000...7000, tranches: 200) == [4999] && mesuresVisibles([], [], 0...1, tranches: 5).isEmpty)
+verifier("extrêmes", extremes(mx, mv, 3300...3400)!.max == 15 && extremes([], [], 0...1) == nil)
+verifier("périodes", periodes([0, 10, 20, 500, 510, 2000], trou: 60) { $0 != 1 } == [0...20, 500...510, 2000...2000])
+
+// curseur, écart
+var e = EtatGraphe()
+e.toucher(40, t); verifier("toucher pose", e.curseur == 40)
+e.toucher(60, t); verifier("toucher déplace", e.curseur == 60)
+e.toucher(62, t); verifier("toucher retire", e.curseur == nil)
+e.curseur = 90; e.basculerEcart(t); verifier("écart à droite", e.repere == 90 && e.curseur == 55)
+e.toucher(85, t); verifier("trait le plus proche", e.repere == 85 && e.curseur == 55)
+e.basculerEcart(t); verifier("écart retiré", e.repere == nil && e.curseur == 55)
+e.vue = 0...10; e.basculerEcart(t); verifier("écart dans la vue", e.repere == 3 && e.curseur == 6.5)
+
+// textes
+let a = date("2026-12-24 04:12:33")
+func net(_ s: String) -> String { s.replacingOccurrences(of: "\u{00a0}", with: " ").replacingOccurrences(of: "\u{202f}", with: " ") }
+print("   ", net(Fr.instant(a, secondes: true)), "|", net(Fr.instant(a)), "|", net(Fr.plage(a...(a + 7200))), "|", net(Fr.plage(a...(a + 86400))), "|", net(Fr.plage(a...(a + 30 * 86400))))
+verifier("instant", net(Fr.instant(a, secondes: true)).contains("04:12:33") && net(Fr.instant(a)).contains("24 déc."))
+verifier("durées", [45.0, 720, 15000, 273600, 432000].map { Fr.duree($0) } == ["45 s", "12 min", "4 h 10", "3 j 4 h", "5 j"])
+verifier("signes", [Fr.signe(-0.18, 2), Fr.signe(0.12, 2), Fr.signe(-0.001, 2)] == ["−0,18", "+0,12", "0,00"])
+for (nom, l) in [("10 min", 600.0), ("1 h", 3600), ("24 h", 86400), ("3 j", 259200), ("10 j", 864000), ("30 j", 2592000), ("2 ans", 63072000)] {
+    let r = (a - l)...a, g = Fr.graduations(r)
+    print("   ", nom, g.map { net(Fr.graduation($0, largeur: l)) })
+    verifier("graduations \(nom)", (2...5).contains(g.count) && g.allSatisfy(r.contains) && Set(g.map { Fr.graduation($0, largeur: l) }).count == g.count)
+}
+verifier("graduations stables", Set(Fr.graduations((a - 864000)...a)).intersection(Fr.graduations((a - 864000 + 7200)...(a + 7200))).count >= 3)
+verifier("changement d'heure", Fr.graduations(date("2026-10-25 00:00:00")...date("2026-10-26 00:00:00")).count >= 3)
+verifier("graduations nombre", graduationsNombre(0...100) == [20, 40, 60, 80] && graduationsNombre(40...55) == [45, 50], "\(graduationsNombre(0...100)) \(graduationsNombre(40...55))")
+
+print(rates == 0 ? "Tout est bon" : "\(rates) essai(s) raté(s)")
+exit(rates == 0 ? 0 : 1)

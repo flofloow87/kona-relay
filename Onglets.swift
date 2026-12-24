@@ -298,6 +298,9 @@ struct TrajetsPage: View {
                         MenuLink(icon: "speedometer", title: "Conso et vitesse", sub: "kWh/100 km selon la vitesse") {
                             SpeedConsoView().environmentObject(st)
                         }
+                        MenuLink(icon: "thermometer.medium", title: "Conso et température", sub: "L'effet du froid sur l'autonomie") {
+                            TempConsoView().environmentObject(r)
+                        }
                     }
                     .modifier(Reveal(on: shown, delay: 0.22))
                 }
@@ -431,6 +434,9 @@ struct SantePage: View {
                     MenuSection(titre: "Véhicule") {
                         MenuLink(icon: "car", title: "Ma Kona", sub: "Véhicule, logiciels, codes défaut") {
                             MaKonaView().environmentObject(r).environmentObject(st)
+                        }
+                        MenuLink(icon: "tire", title: "Pneus", sub: "Pression de chaque roue, nuit par nuit") {
+                            PneusView().environmentObject(r)
                         }
                         MenuLink(icon: "wrench.and.screwdriver", title: "Carnet d'entretien",
                                  sub: carnet.items.isEmpty ? "Révisions, pneus, factures" : "\(carnet.items.count) interventions") {

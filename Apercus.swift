@@ -144,3 +144,164 @@ struct KonaApercus_Previews: PreviewProvider {
         .previewDevice(PreviewDevice(rawValue: "iPhone 15 Pro Max"))
     }
 }
+
+#if DEBUG
+/// Écran ouvert directement par les essais sur simulateur (Essais/KonaEssais.swift) : `-essai 12v`, données fictives.
+/// Les fichiers de Home Assistant sont posés comme copies gardées sur l'iPhone. Absent de l'app installée (Release).
+struct EcranEssai: View {
+    static var nom: String? {
+        let a = ProcessInfo.processInfo.arguments
+        return a.firstIndex(of: "-essai").flatMap { $0 + 1 < a.count ? a[$0 + 1] : nil }
+    }
+    let nom: String
+
+    init(_ n: String) { nom = n; Self.poser() }
+
+    var body: some View {
+        ApercuKona(.garee) {
+            NavigationStack {
+                Group {
+                    switch nom {
+                    case "12v": Batterie12View().konaPage()
+                    case "soh": SOHView().konaPage()
+                    case "pneus": PneusView().konaPage()
+                    case "temperature": TempConsoView().konaPage()
+                    case "bilans": BilansView().konaPage()
+                    case "vitesse": SpeedConsoAvecTrajets().konaPage()
+                    case "bornes": BornesView().konaPage()
+                    case "trajet": TripDetail(t: Self.trajet(), prix: 0.2).konaPage()
+                    case "recharge": ChargeDetail(c: Fictif.recharge(debut: Date().addingTimeInterval(-9000), minutes: 55, socDepart: 22), prix: 0.45).konaPage()
+                    case "maison": List { HomeChargesList() }.konaPage()
+                    case "encours": ScrollView { ChargeCurveCard(c: Fictif.recharge(debut: Date().addingTimeInterval(-3000), minutes: 50, socDepart: 34)).padding() }.konaPage()
+                    case "sante": SantePage()
+                    default: Text("Essai inconnu : \(nom)")
+                    }
+                }
+            }
+        }
+    }
+
+    /// Trajet de 40 min : une mesure toutes les 9 s, points GPS datés
+    static func trajet() -> Trip {
+        var t = Trip(start: Date().addingTimeInterval(-3 * 3600), end: Date().addingTimeInterval(-3 * 3600 + 2400))
+        t.odoStart = 45_000; t.odoEnd = 45_038; t.kwh = 6.1; t.socStart = 78; t.socEnd = 68.5; t.maxKmh = 112
+        var mesures: [TripSample] = []
+        for i in 0..<266 {
+            let x = Double(i)
+            let arret: Double = i % 60 < 4 ? 60 : 0
+            let v: Double = max(0, 62 + 48 * sin(x / 28) - arret)
+            let traction: Double = 6 + v * 0.16 + 6 * sin(x / 5)
+            let kw: Double = i % 60 < 6 ? -18 : traction
+            let soc: Double = 78 - x * 0.036
+            mesures.append(TripSample(s: i * 9, kw: kw, soc: soc, kmh: Int(v)))
+        }
+        t.samples = mesures
+        var points: [GeoPt] = []
+        for i in 0..<200 {
+            let x = Double(i)
+            let lat: Double = 48.84 + 0.03 * sin(x / 45)
+            let lon: Double = 2.27 + 0.0011 * x
+            let kw: Double = i % 45 < 5 ? -10 : 8 + Double(i % 40)
+            points.append(GeoPt(lat: lat, lon: lon, kw: kw, s: i * 12))
+        }
+        t.pts = points
+        return t
+    }
+
+    /// Fichiers de Home Assistant, avec les mêmes formats
+    private static func poser() {
+        let jour = DateFormatter(); jour.dateFormat = "yyyy-MM-dd"; jour.timeZone = TimeZone(identifier: "Europe/Paris")
+        let iso = ISO8601DateFormatter(), now = Date()
+        func ecrire(_ f: String, _ o: Any) { try? JSONSerialization.data(withJSONObject: o).write(to: BLERelay.copie(f)) }
+        func j(_ n: Int) -> String { jour.string(from: now.addingTimeInterval(-Double(n) * 86400)) }
+
+        var nuits: [[String: Any]] = []
+        for n in stride(from: 26, through: 0, by: -1) {
+            let creux: Double = n == 20 ? 0.45 : 0
+            let v: Double = 12.72 + 0.18 * sin(Double(n) / 3) - creux
+            nuits.append(["d": j(n), "v": v])
+        }
+        let prevision: [String: Any] = ["pente_v_mois": -0.11, "jours": 95, "date": j(-95), "nuits": 27]
+        let v12: [String: Any] = ["v": 12.63, "moy30": 12.71, "hist": nuits, "prevision": prevision]
+        ecrire("v12.json", v12)
+
+        // 30 jours de 12 V : une mesure toutes les 2 min, recharges auto toutes les 4 h 19, deux trajets par jour
+        var pts: [[Double]] = [], ep: [[Double]] = []
+        let fin = now.timeIntervalSince1970
+        for i in 0..<21600 {
+            let s: Double = fin - Double(21600 - i) * 120
+            let c: Double = s.truncatingRemainder(dividingBy: 15540)
+            let h: Double = s.truncatingRemainder(dividingBy: 86400) / 3600
+            let matin = h > 7 && h < 7.6, soir = h > 16.5 && h < 17.2
+            let route = matin || soir, loin = h > 9 && h < 12
+            var v: Double = 12.85 - (c - 1200) / 30000 + 0.02 * sin(s / 400)
+            if c < 1200 { v = 14.6 - c / 8000 }
+            if route { v = 14.4 + 0.2 * sin(s / 300) }
+            var drapeaux: Double = 0
+            if loin { drapeaux += 1 }
+            if route { drapeaux += 2 }
+            if c < 120 { ep.append([s, s + 1200]) }
+            pts.append([s, v, drapeaux])
+        }
+        let serie: [String: Any] = ["maj": iso.string(from: now), "pts": pts, "ep": ep]
+        ecrire("v12_serie.json", serie)
+
+        var soh: [[String: Any]] = []
+        for k in 0..<9 { soh.append(["d": j((8 - k) * 30), "soh": 96.1 - Double(k) * 0.12, "km": 80_000 + Double(k) * 1100]) }
+        ecrire("soh.json", ["hist": soh])
+
+        var pneus: [[String: Any]] = []
+        for n in stride(from: 22, through: 0, by: -1) {
+            let b: Double = 2.5 + 0.03 * sin(Double(n) / 4)
+            let fuite: Double = 0.004 * Double(22 - n)
+            let p: [String: Double] = ["avg": b + 0.01, "avd": b + 0.02, "arg": b - 0.02, "ard": b - 0.01 - fuite]
+            pneus.append(["d": j(n), "p": p])
+        }
+        let fichierPneus: [String: Any] = ["alertes": [String](), "hist": pneus]
+        ecrire("pneus.json", fichierPneus)
+
+        let tranches: [String: [String: Double]] = ["0": ["km": 286, "kwh": 49.7], "5": ["km": 1176, "kwh": 183.7], "10": ["km": 997, "kwh": 135],
+                                                    "15": ["km": 177, "kwh": 22.3], "20": ["km": 12, "kwh": 3]]
+        ecrire("conso_temp.json", ["tranches": tranches])
+
+        var bilans: [String: Any] = [:]
+        for (i, m) in ["2026-08", "2026-09", "2026-10", "2026-11"].enumerated() {
+            let x = Double(i)
+            let maison: [String: Any] = ["n": 9, "kwh": 180.0, "cout": 28.0]
+            let borne: [String: Any] = ["n": 1, "kwh": 22.0, "cout": 9.9]
+            var b: [String: Any] = ["mois": m, "trajets": 60, "conso_kwh_100km": 14.9]
+            b["km"] = 1200 + x * 90
+            b["recharges_maison"] = maison
+            b["recharges_borne"] = borne
+            b["cout_electricite"] = 34 + x * 4
+            b["cout_thermique"] = 141 + x * 8
+            b["economie"] = 107 + x * 4
+            bilans[m] = b
+        }
+        ecrire("rapports.json", bilans)
+
+        let debut = iso.string(from: now.addingTimeInterval(-20 * 3600))
+        let avant = iso.string(from: now.addingTimeInterval(-70 * 3600))
+        let r1: [String: Any] = ["debut": debut, "duree_min": 220, "kwh_borne": 22.4, "cout": 3.61, "soc_debut": 48, "soc_fin": 80,
+                                 "kwh_hp": 1.2, "kwh_hc": 18.0, "kwh_solaire": 0, "kwh_zendure": 3.2, "courbe": "recharge_essai.json"]
+        let r2: [String: Any] = ["debut": avant, "duree_min": 95, "kwh_borne": 9.1, "cout": 1.5, "soc_debut": 61, "soc_fin": 75]
+        ecrire("recharges_maison.json", [r1, r2])
+        var courbe: [[Any]] = []
+        for i in 0..<110 {
+            let x = Double(i)
+            let baisse: Double = i > 60 ? 1.4 : 0
+            let kw: Double = i < 3 ? 1.8 : 6.9 - baisse + 0.1 * sin(x)
+            let soc: Any = i % 9 == 4 ? NSNull() : 48 + x * 0.29
+            courbe.append([i * 120, kw, soc])
+        }
+        let fichierCourbe: [String: Any] = ["debut": debut, "pts": courbe]
+        ecrire("recharge_essai.json", fichierCourbe)
+    }
+
+    /// Conso selon la vitesse : il faut des trajets avec leurs mesures
+    private struct SpeedConsoAvecTrajets: View {
+        @EnvironmentObject var st: Store
+        var body: some View { SpeedConsoView().onAppear { st.trips = [EcranEssai.trajet()] } }
+    }
+}
+#endif
