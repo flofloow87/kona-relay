@@ -10,7 +10,7 @@ permissions:
   contents: read
 jobs:
   simulateur:
-    runs-on: macos-15
+    runs-on: macos-15-intel      # les Mac Apple Silicon de GitHub manquent souvent : essai abandonné après 15 min sans démarrer (24/12/2026)
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
