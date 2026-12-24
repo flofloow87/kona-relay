@@ -103,16 +103,9 @@ private struct SurfaceGraphe: View {
                          marques: [b.map { Marque(x: $0.x, y: $0.y, couleur: $0.couleur, tirets: true) },
                                    a.map { Marque(x: $0.x, y: $0.y, couleur: $0.couleur) }].compactMap { $0 },
                          traces: traces)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(nom)
-            .accessibilityValue(textes(vue, a, b).haut)
-            .accessibilityAdjustableAction { sens in
-                // VoiceOver : balayer vers le haut ou le bas déplace le curseur
-                let pas = (sens == .increment ? 0.05 : -0.05) * vue.largeur
-                etat.curseur = min(max((etat.curseur ?? vue.lowerBound + vue.largeur / 2) + pas, vue.lowerBound), vue.upperBound)
-            }
+            .accessibilityHidden(true)               // lu par la zone de gestes
             .overlay {
-                GestesGraphe(nom: nom, zoome: etat.vue != nil, action: geste)
+                GestesGraphe(nom: nom, lu: textes(vue, a, b).haut, zoome: etat.vue != nil, action: geste)
                     .padding(EdgeInsets(top: m.haut, leading: 0, bottom: m.bas, trailing: m.droite))
             }
             .frame(height: hauteur)
@@ -203,6 +196,8 @@ private struct SurfaceGraphe: View {
             anime { etat.vueY = etat.vue }
         case .toucher(let f):
             etat.toucher(x(f), domaine)
+        case .decaler(let d):
+            etat.curseur = min(max((etat.curseur ?? x(0.5)) + d * vue.largeur, vue.lowerBound), vue.upperBound)
         case .doubleToucher(let f):
             anime {
                 if etat.vue != nil { etat.toutVoir() } else {
@@ -282,18 +277,30 @@ private struct GestesGraphe: UIViewRepresentable {
     enum Geste {
         case lire(Double, debut: Bool), deplacer(Double, debut: Bool), zoomer(Double, vers: Double, debut: Bool), fin
         case toucher(Double), doubleToucher(Double)
+        case decaler(Double)
+    }
+
+    /// VoiceOver : une courbe est un seul élément ; balayer vers le haut ou le bas déplace le curseur
+    final class Zone: UIView {
+        var decaler: (Double) -> Void = { _ in }
+        override func accessibilityIncrement() { decaler(0.05) }
+        override func accessibilityDecrement() { decaler(-0.05) }
     }
     let nom: String
+    let lu: String
     let zoome: Bool
     let action: (Geste) -> Void
 
     func makeCoordinator() -> Coordinateur { Coordinateur() }
 
-    func makeUIView(context: Context) -> UIView {
-        let v = UIView(), c = context.coordinator
+    func makeUIView(context: Context) -> Zone {
+        let v = Zone(), c = context.coordinator
         v.backgroundColor = .clear
         v.isMultipleTouchEnabled = true
         v.accessibilityIdentifier = "gestes " + nom
+        v.isAccessibilityElement = true
+        v.accessibilityLabel = nom
+        v.accessibilityTraits = .adjustable
         let glisser = UIPanGestureRecognizer(target: c, action: #selector(Coordinateur.glisser(_:)))
         glisser.maximumNumberOfTouches = 1
         let pincer = UIPinchGestureRecognizer(target: c, action: #selector(Coordinateur.pincer(_:)))
@@ -308,7 +315,9 @@ private struct GestesGraphe: UIViewRepresentable {
         return v
     }
 
-    func updateUIView(_ v: UIView, context: Context) {
+    func updateUIView(_ v: Zone, context: Context) {
+        v.accessibilityValue = lu
+        v.decaler = { action(.decaler($0)) }
         context.coordinator.zoome = zoome
         context.coordinator.action = action
     }
