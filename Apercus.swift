@@ -185,13 +185,26 @@ struct EcranEssai: View {
     static func trajet() -> Trip {
         var t = Trip(start: Date().addingTimeInterval(-3 * 3600), end: Date().addingTimeInterval(-3 * 3600 + 2400))
         t.odoStart = 45_000; t.odoEnd = 45_038; t.kwh = 6.1; t.socStart = 78; t.socEnd = 68.5; t.maxKmh = 112
-        t.samples = (0..<266).map { i in
-            let x = Double(i), v = max(0, 62 + 48 * sin(x / 28) - (i % 60 < 4 ? 60 : 0))
-            return TripSample(s: i * 9, kw: i % 60 < 6 ? -18 : 6 + v * 0.16 + 6 * sin(x / 5), soc: 78 - x * 0.036, kmh: Int(v))
+        var mesures: [TripSample] = []
+        for i in 0..<266 {
+            let x = Double(i)
+            let arret: Double = i % 60 < 4 ? 60 : 0
+            let v: Double = max(0, 62 + 48 * sin(x / 28) - arret)
+            let traction: Double = 6 + v * 0.16 + 6 * sin(x / 5)
+            let kw: Double = i % 60 < 6 ? -18 : traction
+            let soc: Double = 78 - x * 0.036
+            mesures.append(TripSample(s: i * 9, kw: kw, soc: soc, kmh: Int(v)))
         }
-        t.pts = (0..<200).map { i in
-            GeoPt(lat: 48.84 + 0.03 * sin(Double(i) / 45), lon: 2.27 + 0.0011 * Double(i), kw: i % 45 < 5 ? -10 : 8 + Double(i % 40), s: i * 12)
+        t.samples = mesures
+        var points: [GeoPt] = []
+        for i in 0..<200 {
+            let x = Double(i)
+            let lat: Double = 48.84 + 0.03 * sin(x / 45)
+            let lon: Double = 2.27 + 0.0011 * x
+            let kw: Double = i % 45 < 5 ? -10 : 8 + Double(i % 40)
+            points.append(GeoPt(lat: lat, lon: lon, kw: kw, s: i * 12))
         }
+        t.pts = points
         return t
     }
 
@@ -202,35 +215,87 @@ struct EcranEssai: View {
         func ecrire(_ f: String, _ o: Any) { try? JSONSerialization.data(withJSONObject: o).write(to: BLERelay.copie(f)) }
         func j(_ n: Int) -> String { jour.string(from: now.addingTimeInterval(-Double(n) * 86400)) }
 
-        ecrire("v12.json", ["v": 12.63, "moy30": 12.71, "hist": (0..<27).reversed().map { ["d": j($0), "v": 12.72 + 0.18 * sin(Double($0) / 3) - ($0 == 20 ? 0.45 : 0)] },
-                            "prevision": ["pente_v_mois": -0.11, "jours": 95, "date": j(-95), "nuits": 27]])
+        var nuits: [[String: Any]] = []
+        for n in stride(from: 26, through: 0, by: -1) {
+            let creux: Double = n == 20 ? 0.45 : 0
+            let v: Double = 12.72 + 0.18 * sin(Double(n) / 3) - creux
+            nuits.append(["d": j(n), "v": v])
+        }
+        let prevision: [String: Any] = ["pente_v_mois": -0.11, "jours": 95, "date": j(-95), "nuits": 27]
+        let v12: [String: Any] = ["v": 12.63, "moy30": 12.71, "hist": nuits, "prevision": prevision]
+        ecrire("v12.json", v12)
+
         // 30 jours de 12 V : une mesure toutes les 2 min, recharges auto toutes les 4 h 19, deux trajets par jour
         var pts: [[Double]] = [], ep: [[Double]] = []
         let fin = now.timeIntervalSince1970
         for i in 0..<21600 {
-            let s = fin - Double(21600 - i) * 120, c = s.truncatingRemainder(dividingBy: 15540), h = s.truncatingRemainder(dividingBy: 86400) / 3600
-            let auto = c < 1200, route = (h > 7 && h < 7.6) || (h > 16.5 && h < 17.2), loin = h > 9 && h < 12
+            let s: Double = fin - Double(21600 - i) * 120
+            let c: Double = s.truncatingRemainder(dividingBy: 15540)
+            let h: Double = s.truncatingRemainder(dividingBy: 86400) / 3600
+            let matin = h > 7 && h < 7.6, soir = h > 16.5 && h < 17.2
+            let route = matin || soir, loin = h > 9 && h < 12
+            var v: Double = 12.85 - (c - 1200) / 30000 + 0.02 * sin(s / 400)
+            if c < 1200 { v = 14.6 - c / 8000 }
+            if route { v = 14.4 + 0.2 * sin(s / 300) }
+            var drapeaux: Double = 0
+            if loin { drapeaux += 1 }
+            if route { drapeaux += 2 }
             if c < 120 { ep.append([s, s + 1200]) }
-            pts.append([s, route ? 14.4 + 0.2 * sin(s / 300) : auto ? 14.6 - c / 8000 : 12.85 - (c - 1200) / 30000 + 0.02 * sin(s / 400), (route ? 2 : 0) + (loin ? 1 : 0)])
+            pts.append([s, v, drapeaux])
         }
-        ecrire("v12_serie.json", ["maj": iso.string(from: now), "pts": pts, "ep": ep])
-        ecrire("soh.json", ["hist": (0..<9).reversed().map { ["d": j($0 * 30), "soh": 96.1 - Double(8 - $0) * 0.12, "km": 80_000 + Double(8 - $0) * 1100] }])
-        ecrire("pneus.json", ["alertes": [], "hist": (0..<23).reversed().map { n -> [String: Any] in
-            let b = 2.5 + 0.03 * sin(Double(n) / 4)
-            return ["d": j(n), "p": ["avg": b + 0.01, "avd": b + 0.02, "arg": b - 0.02, "ard": b - 0.01 - 0.004 * Double(22 - n)]]
-        }])
-        ecrire("conso_temp.json", ["tranches": ["0": ["km": 286, "kwh": 49.7], "5": ["km": 1176, "kwh": 183.7], "10": ["km": 997, "kwh": 135], "15": ["km": 177, "kwh": 22.3], "20": ["km": 12, "kwh": 3]]])
+        let serie: [String: Any] = ["maj": iso.string(from: now), "pts": pts, "ep": ep]
+        ecrire("v12_serie.json", serie)
+
+        var soh: [[String: Any]] = []
+        for k in 0..<9 { soh.append(["d": j((8 - k) * 30), "soh": 96.1 - Double(k) * 0.12, "km": 80_000 + Double(k) * 1100]) }
+        ecrire("soh.json", ["hist": soh])
+
+        var pneus: [[String: Any]] = []
+        for n in stride(from: 22, through: 0, by: -1) {
+            let b: Double = 2.5 + 0.03 * sin(Double(n) / 4)
+            let fuite: Double = 0.004 * Double(22 - n)
+            let p: [String: Double] = ["avg": b + 0.01, "avd": b + 0.02, "arg": b - 0.02, "ard": b - 0.01 - fuite]
+            pneus.append(["d": j(n), "p": p])
+        }
+        let fichierPneus: [String: Any] = ["alertes": [String](), "hist": pneus]
+        ecrire("pneus.json", fichierPneus)
+
+        let tranches: [String: [String: Double]] = ["0": ["km": 286, "kwh": 49.7], "5": ["km": 1176, "kwh": 183.7], "10": ["km": 997, "kwh": 135],
+                                                    "15": ["km": 177, "kwh": 22.3], "20": ["km": 12, "kwh": 3]]
+        ecrire("conso_temp.json", ["tranches": tranches])
+
         var bilans: [String: Any] = [:]
         for (i, m) in ["2026-08", "2026-09", "2026-10", "2026-11"].enumerated() {
-            let r: [String: Any] = ["n": 9, "kwh": 180.0, "cout": 28.0]
-            bilans[m] = ["mois": m, "km": 1200.0 + Double(i) * 90, "trajets": 60, "conso_kwh_100km": 14.9, "recharges_maison": r, "recharges_borne": ["n": 1, "kwh": 22.0, "cout": 9.9],
-                         "cout_electricite": 34.0 + Double(i) * 4, "cout_thermique": 141.0 + Double(i) * 8, "economie": 107.0 + Double(i) * 4] as [String: Any]
+            let x = Double(i)
+            let maison: [String: Any] = ["n": 9, "kwh": 180.0, "cout": 28.0]
+            let borne: [String: Any] = ["n": 1, "kwh": 22.0, "cout": 9.9]
+            var b: [String: Any] = ["mois": m, "trajets": 60, "conso_kwh_100km": 14.9]
+            b["km"] = 1200 + x * 90
+            b["recharges_maison"] = maison
+            b["recharges_borne"] = borne
+            b["cout_electricite"] = 34 + x * 4
+            b["cout_thermique"] = 141 + x * 8
+            b["economie"] = 107 + x * 4
+            bilans[m] = b
         }
         ecrire("rapports.json", bilans)
+
         let debut = iso.string(from: now.addingTimeInterval(-20 * 3600))
-        ecrire("recharges_maison.json", [["debut": debut, "duree_min": 220, "kwh_borne": 22.4, "cout": 3.61, "soc_debut": 48, "soc_fin": 80, "kwh_hp": 1.2, "kwh_hc": 18.0, "kwh_solaire": 0, "kwh_zendure": 3.2, "courbe": "recharge_essai.json"],
-                                         ["debut": iso.string(from: now.addingTimeInterval(-70 * 3600)), "duree_min": 95, "kwh_borne": 9.1, "cout": 1.5, "soc_debut": 61, "soc_fin": 75]])
-        ecrire("recharge_essai.json", ["debut": debut, "pts": (0..<110).map { i -> [Any] in [i * 120, i < 3 ? 1.8 : 6.9 - (i > 60 ? 1.4 : 0) + 0.1 * sin(Double(i)), i % 9 == 4 ? NSNull() : 48 + Double(i) * 0.29 as Any] }])
+        let avant = iso.string(from: now.addingTimeInterval(-70 * 3600))
+        let r1: [String: Any] = ["debut": debut, "duree_min": 220, "kwh_borne": 22.4, "cout": 3.61, "soc_debut": 48, "soc_fin": 80,
+                                 "kwh_hp": 1.2, "kwh_hc": 18.0, "kwh_solaire": 0, "kwh_zendure": 3.2, "courbe": "recharge_essai.json"]
+        let r2: [String: Any] = ["debut": avant, "duree_min": 95, "kwh_borne": 9.1, "cout": 1.5, "soc_debut": 61, "soc_fin": 75]
+        ecrire("recharges_maison.json", [r1, r2])
+        var courbe: [[Any]] = []
+        for i in 0..<110 {
+            let x = Double(i)
+            let baisse: Double = i > 60 ? 1.4 : 0
+            let kw: Double = i < 3 ? 1.8 : 6.9 - baisse + 0.1 * sin(x)
+            let soc: Any = i % 9 == 4 ? NSNull() : 48 + x * 0.29
+            courbe.append([i * 120, kw, soc])
+        }
+        let fichierCourbe: [String: Any] = ["debut": debut, "pts": courbe]
+        ecrire("recharge_essai.json", fichierCourbe)
     }
 
     /// Conso selon la vitesse : il faut des trajets avec leurs mesures
