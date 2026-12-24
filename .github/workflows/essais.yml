@@ -71,7 +71,9 @@ jobs:
             COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- 2>&1 | grep -vE "^(Compile|Swift|Ld|Copy|Process|Write|Create|Register|Touch|builtin|    )" | tail -150
       - name: Captures
         if: always()
-        run: xcrun xcresulttool export attachments --path r.xcresult --output-path captures || true
+        run: |
+          xcrun xcresulttool get test-results summary --path r.xcresult || true      # Xcode 16 n'écrit pas les échecs dans le journal
+          xcrun xcresulttool export attachments --path r.xcresult --output-path captures || true
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: captures-ios27, path: captures}
@@ -104,7 +106,9 @@ jobs:
         run: *gestes
       - name: Captures
         if: always()
-        run: xcrun xcresulttool export attachments --path r.xcresult --output-path captures || true
+        run: |
+          xcrun xcresulttool get test-results summary --path r.xcresult || true      # Xcode 16 n'écrit pas les échecs dans le journal
+          xcrun xcresulttool export attachments --path r.xcresult --output-path captures || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:

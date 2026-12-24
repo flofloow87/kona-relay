@@ -41,12 +41,12 @@ final class KonaEssais: XCTestCase {
         XCTAssertTrue(surface("Puissance").waitForExistence(timeout: 10))
         capture("parcours-3-trajet")
         app.buttons["Santé"].firstMatch.tap(); sleep(2)
-        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Batterie 12 V'")).firstMatch.tap(); sleep(3)
+        app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'batterie 12 V'")).firstMatch.tap(); sleep(3)
         XCTAssertEqual(app.state, .runningForeground, "l'app s'est fermée en ouvrant Batterie 12 V")
         XCTAssertTrue(surface("Tension de repos").waitForExistence(timeout: 10))
         capture("parcours-4-12v")
-        app.navigationBars.buttons["Retour"].firstMatch.tap(); sleep(1)
-        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Batterie haute tension'")).firstMatch.tap(); sleep(2)
+        app.navigationBars["Batterie 12 V"].buttons.element(boundBy: 0).tap(); sleep(1)      // pas le « Retour » du trajet, resté ouvert
+        app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'batterie haute tension'")).firstMatch.tap(); sleep(2)
         XCTAssertTrue(surface("État de santé").waitForExistence(timeout: 10))
         capture("parcours-5-soh")
     }
