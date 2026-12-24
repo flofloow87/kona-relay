@@ -242,5 +242,9 @@ enum Axe {
     case temps, pourcent
     func graduations(_ r: ClosedRange<Double>) -> [Double] { self == .temps ? Fr.graduations(r) : graduationsNombre(r) }
     func graduation(_ x: Double, largeur: Double) -> String { self == .temps ? Fr.graduation(x, largeur: largeur) : "\(Int(x.rounded())) %" }
-    func plage(_ r: ClosedRange<Double>) -> String { self == .temps ? Fr.plage(r) : "\(Int(r.lowerBound.rounded())) → \(Int(r.upperBound.rounded())) %" }
+    /// Période affichée ; la marge à droite des derniers points n'annonce pas une date à venir
+    func plage(_ r: ClosedRange<Double>, maintenant: Double = Date().timeIntervalSince1970) -> String {
+        guard self == .temps else { return "\(Int(r.lowerBound.rounded())) → \(Int(r.upperBound.rounded())) %" }
+        return Fr.plage(r.lowerBound...max(r.lowerBound, min(r.upperBound, maintenant)))
+    }
 }

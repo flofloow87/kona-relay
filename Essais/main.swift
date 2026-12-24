@@ -73,6 +73,8 @@ let lx = [0.0, 1, 2, 3, 4], ly = [0.0, 0, 5, 5, 1], lp = pentesMonotones(lx, ly)
 verifier("lissage : plat aux paliers", lp[1] == 0 && lp[2] == 0 && lp[3] == 0 && lp[4] == -4, "\(lp)")
 verifier("lissage : cas limites", pentesMonotones([], []).isEmpty && pentesMonotones([1], [2]) == [0] && pentesMonotones([1, 1], [2, 3]) == [0, 0])
 verifier("axe en %", Axe.pourcent.graduation(39.9, largeur: 100) == "40 %" && Axe.pourcent.plage(10...55.2) == "10 → 55 %")
+verifier("période sans date à venir", Axe.temps.plage(a...(a + 30 * 86400), maintenant: a + 10 * 86400) == Fr.plage(a...(a + 10 * 86400))
+         && Axe.temps.plage(a...(a + 7200), maintenant: a + 86400) == Fr.plage(a...(a + 7200)) && !Axe.temps.plage(a...(a + 60), maintenant: a - 60).isEmpty)
 
 print(rates == 0 ? "Tout est bon" : "\(rates) essai(s) raté(s)")
 exit(rates == 0 ? 0 : 1)
