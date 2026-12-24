@@ -932,7 +932,6 @@ struct Spinner: View {
 struct ChargeCurveCard: View {
     let c: Charge
     var body: some View {
-        let sm = c.samples ?? []
         Card {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .lastTextBaseline) {
@@ -946,9 +945,7 @@ struct ChargeCurveCard: View {
                     Spacer()
                     Text("\(Int(c.end.timeIntervalSince(c.start) / 60)) min").font(.subheadline.monospacedDigit()).foregroundStyle(Color.kSub)
                 }
-                PowerChart(pts: sm.map { (m: Double($0.s) / 60, kw: $0.kw) }).frame(height: 110)
-                let socs = sm.compactMap { x in x.soc.map { (m: Double(x.s) / 60, soc: $0) } }
-                if socs.count >= 2 { SocChart(pts: socs).frame(height: 90) }
+                CourbesRecharge(c: c, enCarte: true)
             }
         }
     }

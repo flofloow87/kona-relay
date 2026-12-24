@@ -29,8 +29,9 @@ struct MixBar: View {
 // MARK: - 14. Comparer les bornes : puissance selon le niveau de charge
 struct BornesView: View {
     @EnvironmentObject var st: Store
+    private static let couleurs: [Color] = [.kTeal, .kBlue, .kGold, .kRed, .kViolet]
 
-    private struct Pt: Identifiable { let id = UUID(); let lieu: String; let soc: Double; let kw: Double }
+    private struct Pt { let soc: Double; let kw: Double }
     private struct Borne: Identifiable {
         let lieu: String; let n: Int; let maxKw: Double; let moyKw: Double?; let kwh: Double
         var id: String { lieu }
@@ -56,18 +57,40 @@ struct BornesView: View {
         return l.sorted { ($0.moyKw ?? 0) > ($1.moyKw ?? 0) }
     }
     /// Courbe moyenne par tranche de 5 % de SOC, pour les 5 lieux les plus utilisés
-    private static func courbe(_ l: String, _ cs: [Charge]) -> [Pt] {
+    private static func courbe(_ cs: [Charge]) -> [Pt] {
         let sm: [ChargeSample] = cs.flatMap { $0.samples ?? [] }.filter { $0.soc != nil && $0.kw > 0.5 }
         let parTranche: [Int: [ChargeSample]] = Dictionary(grouping: sm) { Int(($0.soc ?? 0) / 5) * 5 }
         return parTranche.keys.sorted().map { (k: Int) -> Pt in
             let v: [ChargeSample] = parTranche[k] ?? []
             let somme: Double = v.map(\.kw).reduce(0, +)
-            return Pt(lieu: l, soc: Double(k) + 2.5, kw: somme / Double(max(v.count, 1)))
+            return Pt(soc: Double(k) + 2.5, kw: somme / Double(max(v.count, 1)))
         }
     }
-    private var courbes: [Pt] {
-        let top = groupes.sorted { $0.value.count > $1.value.count }.prefix(5)
-        return top.flatMap { Self.courbe($0.key, $0.value) }
+    private var courbes: [(lieu: String, pts: [Pt])] {
+        let top = groupes.sorted { ($0.value.count, $1.key) > ($1.value.count, $0.key) }.prefix(5)     // à égalité, ordre des noms : couleurs stables
+        return top.map { (lieu: $0.key, pts: Self.courbe($0.value)) }
+    }
+
+    private func graphique(_ cs: [(lieu: String, pts: [Pt])]) -> some View {
+        let maxi = cs.flatMap { $0.pts.map(\.kw) }.max() ?? 10
+        let couleur = { (i: Int) in Self.couleurs[i % Self.couleurs.count] }
+        return Graphique<Double, _>("Comparer les bornes", unite: "kW", domaine: 0...100, mini: 15, hauteur: 240,
+                                    legende: cs.indices.map { Legende(nom: cs[$0].lieu, couleur: couleur($0)) },
+                                    echelle: { _ in 0...(maxi * 1.1) },
+                                    lire: { x in
+                                        // tranche de 5 % sous le doigt, puissance de chaque lieu qui a une mesure dedans
+                                        let k = min(max((x / 5).rounded(.down), 0), 19) * 5
+                                        let l = cs.compactMap { c in c.pts.first { $0.soc == k + 2.5 }.map { "\(c.lieu) \(fr($0.kw, 0)) kW" } }
+                                        return Lecture(x: k + 2.5, y: nil, valeur: "De \(Int(k)) à \(Int(k + 5)) %", titre: l.isEmpty ? "Pas de mesure à ce niveau" : l.joined(separator: " · "), couleur: .kSub)
+                                    }) { _ in
+            ForEach(cs.indices, id: \.self) { i in
+                ForEach(cs[i].pts.indices, id: \.self) { j in
+                    LineMark(x: .value("SOC", cs[i].pts[j].soc), y: .value("kW", cs[i].pts[j].kw), series: .value("Lieu", cs[i].lieu))
+                        .foregroundStyle(couleur(i))
+                        .interpolationMethod(.monotone)
+                }
+            }
+        }
     }
 
     var body: some View {
@@ -77,14 +100,7 @@ struct BornesView: View {
                     .foregroundStyle(.secondary)
             } else {
                 Section {
-                    Chart(courbes) { p in
-                        LineMark(x: .value("SOC", p.soc), y: .value("kW", p.kw))
-                            .foregroundStyle(by: .value("Lieu", p.lieu))
-                            .interpolationMethod(.monotone)
-                    }
-                    .chartXAxisLabel("Niveau de charge (%)").chartYAxisLabel("kW")
-                    .chartXScale(domain: 0...100)
-                    .frame(height: 240)
+                    graphique(courbes)
                 } header: {
                     Text("Puissance selon le niveau de charge")
                 } footer: {

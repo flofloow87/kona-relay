@@ -1,7 +1,7 @@
 import CoreLocation
 import Foundation
 
-struct GeoPt: Codable { var lat: Double; var lon: Double; var kw: Double? }
+struct GeoPt: Codable { var lat: Double; var lon: Double; var kw: Double?; var s: Int? }      // s : secondes depuis le départ (absent avant décembre 2026)
 struct TripSample: Codable { var s: Int; var kw: Double; var soc: Double?; var kmh: Int? }      // s : secondes depuis le départ
 struct ChargeSample: Codable { var s: Int; var kw: Double; var soc: Double? }
 
@@ -210,7 +210,7 @@ final class Store: ObservableObject {
         guard var t = curTrip, l.horizontalAccuracy >= 0, l.horizontalAccuracy < 50 else { return }
         if let p = lastPt, l.distance(from: p) < 40 { return }
         lastPt = l
-        t.pts.append(GeoPt(lat: l.coordinate.latitude, lon: l.coordinate.longitude, kw: lastKw))
+        t.pts.append(GeoPt(lat: l.coordinate.latitude, lon: l.coordinate.longitude, kw: lastKw, s: Int(l.timestamp.timeIntervalSince(t.start))))
         if t.pts.count > 3000 { t.pts.removeFirst() }
         curTrip = t
         saveCours()

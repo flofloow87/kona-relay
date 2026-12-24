@@ -1,0 +1,42 @@
+# Essais des graphiques sur simulateur iPhone, avec des données fictives. Captures d'écran dans l'artefact « captures ».
+name: essais
+on:
+  pull_request:
+  workflow_dispatch:
+concurrency:
+  group: essais-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  simulateur:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Calculs des graphiques
+        run: |
+          swiftc Courbes.swift Essais/main.swift -o /tmp/essais
+          TZ=Europe/Paris /tmp/essais
+      - run: brew install xcodegen
+      - name: Catalogue d'icônes
+        run: |
+          mkdir -p Assets.xcassets/AppIcon.appiconset
+          cp AppIcon.png Assets.xcassets/AppIcon.appiconset/AppIcon.png
+          echo '{"info":{"author":"xcode","version":1}}' > Assets.xcassets/Contents.json
+          echo '{"images":[{"filename":"AppIcon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > Assets.xcassets/AppIcon.appiconset/Contents.json
+      - run: xcodegen generate
+      - name: Essais
+        run: |
+          set -o pipefail
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; l=[x for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'] in ('iPhone 16','iPhone 15')]; print(l[-1]['udid'])")
+          xcodebuild test -project KonaRelay.xcodeproj -scheme KonaEssais -destination "id=$ID" -resultBundlePath r.xcresult \
+            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- 2>&1 | grep -vE "^(Compile|Swift|Ld|Copy|Process|Write|Create|Register|Touch|builtin|    )" | tail -150
+      - name: Captures
+        if: always()
+        run: xcrun xcresulttool export attachments --path r.xcresult --output-path captures || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures
+          path: captures

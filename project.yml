@@ -1,5 +1,6 @@
 name: KonaRelay
 options:
+  developmentLanguage: fr
   deploymentTarget:
     iOS: "18.0"
 settings:
@@ -15,7 +16,7 @@ targets:
   KonaRelay:
     type: application
     platform: iOS
-    sources: [KonaRelayApp.swift, BLERelay.swift, RelayDonnees.swift, RelayCommandes.swift, RelayHA.swift, KonaData.swift, Store.swift, Live.swift, Shared.swift, ContentView.swift, SettingsView.swift, HistoryViews.swift, Insights.swift, Batterie12View.swift, StartIntent.swift, Extras.swift, KonaCar.swift, KonaSilhouette.swift, KonaPhoto.swift, KonaPhoto.png, Onglets.swift, Apercus.swift, Assets.xcassets]
+    sources: [KonaRelayApp.swift, BLERelay.swift, RelayDonnees.swift, RelayCommandes.swift, RelayHA.swift, KonaData.swift, Store.swift, Live.swift, Shared.swift, ContentView.swift, SettingsView.swift, HistoryViews.swift, Insights.swift, Batterie12View.swift, StartIntent.swift, Extras.swift, KonaCar.swift, KonaSilhouette.swift, KonaPhoto.swift, KonaPhoto.png, Onglets.swift, Apercus.swift, Courbes.swift, Graphiques.swift, Assets.xcassets]
     dependencies:
       - target: KonaWidget
     entitlements:
@@ -30,6 +31,8 @@ targets:
       path: Info.plist
       properties:
         CFBundleDisplayName: Kona
+        CFBundleDevelopmentRegion: fr
+        CFBundleLocalizations: [fr]          # sans cette ligne, iOS affiche ses textes et les dates en anglais
         LSRequiresIPhoneOS: true
         UILaunchScreen: {}
         UIBackgroundModes: [bluetooth-central, location, fetch]
@@ -57,5 +60,28 @@ targets:
       path: KonaWidget-Info.plist
       properties:
         CFBundleDisplayName: Kona
+        CFBundleDevelopmentRegion: fr
+        CFBundleLocalizations: [fr]
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
+  # Essais des graphiques sur simulateur (workflow « essais ») : pas dans l'app
+  KonaEssais:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Essais/KonaEssais.swift]
+    dependencies:
+      - target: KonaRelay
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: fr.flo.konarelay.essais
+        GENERATE_INFOPLIST_FILE: "YES"
+        TEST_TARGET_NAME: KonaRelay
+schemes:
+  KonaEssais:
+    build:
+      targets:
+        KonaRelay: [test]
+        KonaEssais: [test]
+    test:
+      config: Debug
+      targets: [KonaEssais]

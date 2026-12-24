@@ -89,6 +89,37 @@ extension BLERelay {
         return try? JSONDecoder().decode(T.self, from: res.0)
     }
 
+    /// Fichier d'un graphique : comme haJSON, et la dernière version reçue reste lisible sans réseau.
+    /// Pas pour etat.json : un vieil état du portail ou de la voiture ne doit jamais passer pour l'état actuel.
+    func haGraphique<T: Decodable>(_ file: String) async -> FichierHA<T>? {
+        if let base = haFolder(), let u = URL(string: base + file + "?t=\(Int(Date().timeIntervalSince1970))"),
+           let (d, _) = try? await URLSession.shared.data(for: URLRequest(url: u, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)),
+           let v = try? JSONDecoder().decode(T.self, from: d) {
+            try? d.write(to: Self.copie(file), options: .atomic)
+            return FichierHA(v: v, recu: nil)
+        }
+        return haCopie(file)
+    }
+
+    /// Dernière version reçue d'un fichier de graphique, avec sa date
+    func haCopie<T: Decodable>(_ file: String) -> FichierHA<T>? {
+        let u = Self.copie(file)
+        guard let d = try? Data(contentsOf: u), let v = try? JSONDecoder().decode(T.self, from: d) else { return nil }
+        let date = (try? FileManager.default.attributesOfItem(atPath: u.path))?[.modificationDate] as? Date
+        return FichierHA(v: v, recu: date ?? .distantPast)
+    }
+
+    static func copie(_ file: String) -> URL {
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("graphiques", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent(file)
+    }
+
+    /// Pourquoi un graphique est vide
+    var haAbsent: String {
+        haFolder() == nil ? "Renseigne le dossier de l'app sur Home Assistant dans Réglages" : "Home Assistant injoignable, et rien de gardé sur l'iPhone"
+    }
+
     // MARK: Sauvegarde de l'historique dans Home Assistant (webhook données -> Node-RED -> config HA)
     func item<T: Encodable>(_ kind: String, _ v: T, cout: Double) -> [String: Any]? {
         let e = JSONEncoder(); e.dateEncodingStrategy = .iso8601
@@ -228,4 +259,10 @@ extension BLERelay {
             }
         }.resume()
     }
+}
+
+/// Fichier de Home Assistant ; `recu` : date de la copie gardée sur l'iPhone, nil si le fichier vient d'arriver
+struct FichierHA<T> {
+    let v: T
+    let recu: Date?
 }

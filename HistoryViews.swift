@@ -41,6 +41,44 @@ struct TripRow: View {
 struct TripDetail: View {
     let t: Trip
     let prix: Double
+    @State private var etat = EtatGraphe()           // curseur et zoom communs aux trois courbes
+
+    /// Point du tracé à l'instant du curseur (trajets enregistrés avec l'heure de chaque point)
+    private var position: CLLocationCoordinate2D? {
+        guard let c = etat.curseur else { return nil }
+        let s = c - t.start.timeIntervalSince1970
+        let p = t.pts.filter { $0.s != nil }.min { abs(Double($0.s ?? 0) - s) < abs(Double($1.s ?? 0) - s) }
+        return p.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) }
+    }
+
+    /// Autres mesures au même instant
+    private func detail(_ x: Double, _ sauf: CourbeMesures.Genre) -> String {
+        let sm = t.samples ?? [], t0 = t.start.timeIntervalSince1970
+        guard let i = plusProche(sm.map { t0 + Double($0.s) }, x) else { return "" }
+        return [sauf == .puissance ? nil : "\(fr(sm[i].kw)) kW", sauf == .vitesse ? nil : sm[i].kmh.map { "\($0) km/h" },
+                sauf == .niveau ? nil : sm[i].soc.map { "\(fr($0, 0)) %" }].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// Courbes du trajet, sur la même période
+    @ViewBuilder private func courbes(_ sm: [TripSample]) -> some View {
+        let t0 = t.start.timeIntervalSince1970
+        let d = (t0 + Double(sm.first?.s ?? 0))...(t0 + Double(max(sm.last?.s ?? 1, (sm.first?.s ?? 0) + 1)))
+        let v = sm.compactMap { x in x.kmh.map { (x: t0 + Double(x.s), v: Double($0)) } }
+        let n = sm.compactMap { x in x.soc.map { (x: t0 + Double(x.s), v: $0) } }
+        Section {
+            CourbeMesures(genre: .puissance, serie: Serie(sm.map { (x: t0 + Double($0.s), v: $0.kw) }), domaine: d, etat: $etat) { detail($0, .puissance) }
+        } header: { Text("Puissance") } footer: {
+            if t.pts.count > 1 {
+                Text(t.pts.contains { $0.s != nil } ? "Le point blanc de la carte suit le curseur." : "Trajet enregistré avant la mise à jour : la carte ne peut pas suivre le curseur.")
+            }
+        }
+        if v.count >= 3 {
+            Section("Vitesse") { CourbeMesures(genre: .vitesse, serie: Serie(v), domaine: d, hauteur: 140, etat: $etat) { detail($0, .vitesse) } }
+        }
+        if n.count >= 3 {
+            Section("Niveau de charge") { CourbeMesures(genre: .niveau, serie: Serie(n), domaine: d, hauteur: 130, etat: $etat) { detail($0, .niveau) } }
+        }
+    }
 
     private static let couleurs: [Color] = [.kTeal, .kBlue, .kGold, .kRed]
     private func classe(_ kw: Double?) -> Int { guard let k = kw else { return 1 }; return k < -1 ? 0 : k < 12 ? 1 : k < 30 ? 2 : 3 }
@@ -69,6 +107,14 @@ struct TripDetail: View {
                         }
                         Marker("Départ", systemImage: "flag.fill", coordinate: cs[0]).tint(.green)
                         Marker("Arrivée", systemImage: "flag.checkered", coordinate: cs[cs.count - 1]).tint(Color.kRed)
+                        if let p = position {
+                            Annotation("Curseur", coordinate: p) {
+                                Circle().fill(.white).frame(width: 16, height: 16)
+                                    .overlay(Circle().strokeBorder(Color.black.opacity(0.7), lineWidth: 3))
+                                    .shadow(radius: 3)
+                            }
+                            .annotationTitles(.hidden)
+                        }
                     }
                     .frame(height: 300)
                     .listRowInsets(EdgeInsets())
@@ -84,11 +130,7 @@ struct TripDetail: View {
             } footer: {
                 if cs.count > 1 { Text("Couleur du tracé selon la puissance demandée à la batterie.") }
             }
-            if sm.count >= 3 {
-                Section("Puissance") { PowerChart(pts: sm.map { (m: Double($0.s) / 60, kw: $0.kw) }) }
-                let socs = sm.compactMap { x in x.soc.map { (m: Double(x.s) / 60, soc: $0) } }
-                if socs.count >= 3 { Section("Niveau de charge") { SocChart(pts: socs) } }
-            }
+            if sm.count >= 3 { courbes(sm) }
             Section {
                 LabeledContent("Départ", value: t.start.formatted(date: .abbreviated, time: .shortened))
                 LabeledContent("Arrivée", value: t.end.formatted(date: .omitted, time: .shortened))
@@ -141,17 +183,38 @@ struct ChargesView: View {
     }
 }
 
+/// Courbes d'une recharge sur borne : puissance et niveau, même curseur et même zoom
+struct CourbesRecharge: View {
+    let c: Charge
+    var enCarte = false              // carte « Recharge en cours » : plus petites, sans titres de section
+    @State private var etat = EtatGraphe()
+
+    private func autre(_ s: Serie, _ x: Double, _ u: String, _ d: Int) -> String { plusProche(s.xs, x).map { "\(fr(s.vs[$0], d)) \(u)" } ?? "" }
+
+    var body: some View {
+        let sm = c.samples ?? [], t0 = c.start.timeIntervalSince1970
+        let p = Serie(sm.map { (x: t0 + Double($0.s), v: $0.kw) })
+        let n = Serie(sm.compactMap { x in x.soc.map { (x: t0 + Double(x.s), v: $0) } })
+        let a = p.xs.first ?? t0, d = a...max(p.xs.last ?? a, a + 1)
+        let kw = CourbeMesures(genre: .puissance, serie: p, domaine: d, hauteur: enCarte ? 110 : 160, etat: $etat) { autre(n, $0, "%", 0) }
+        let soc = CourbeMesures(genre: .niveau, serie: n, domaine: d, hauteur: enCarte ? 90 : 130, etat: $etat) { autre(p, $0, "kW", 1) }
+        if enCarte {
+            kw
+            if n.xs.count >= 2 { soc }
+        } else {
+            Section("Puissance") { kw }
+            if n.xs.count >= 3 { Section("Niveau de charge") { soc } }
+        }
+    }
+}
+
 struct ChargeDetail: View {
     let c: Charge
     let prix: Double
     var body: some View {
         let sm = c.samples ?? []
         List { Group {
-            if sm.count >= 3 {
-                Section("Puissance") { PowerChart(pts: sm.map { (m: Double($0.s) / 60, kw: $0.kw) }) }
-                let socs = sm.compactMap { x in x.soc.map { (m: Double(x.s) / 60, soc: $0) } }
-                if socs.count >= 3 { Section("Niveau de charge") { SocChart(pts: socs) } }
-            }
+            if sm.count >= 3 { CourbesRecharge(c: c) }
             Section {
                 if let l = c.lieu { LabeledContent("Lieu", value: l) }
                 LabeledContent("Début", value: c.start.formatted(date: .abbreviated, time: .shortened))

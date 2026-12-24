@@ -75,6 +75,7 @@ extension Color {
     static var kGold: Color { Theme.clair ? Color(red: 0.72, green: 0.52, blue: 0.08) : Color(red: 0.90, green: 0.77, blue: 0.44) }
     static var kBlue: Color { Theme.clair ? Color(red: 0.15, green: 0.40, blue: 0.85) : Color(red: 0.45, green: 0.66, blue: 1.0) }
     static var kRed: Color { Theme.clair ? Color(red: 0.80, green: 0.18, blue: 0.18) : Color(red: 0.95, green: 0.42, blue: 0.42) }
+    static var kViolet: Color { Theme.clair ? Color(red: 0.48, green: 0.30, blue: 0.80) : Color(red: 0.72, green: 0.58, blue: 1.0) }
     static let kKona = Color(red: 0.86, green: 0.12, blue: 0.16)
     static var kSub: Color { Theme.clair ? Color.black.opacity(0.55) : Color.white.opacity(0.55) }
     static func soc(_ v: Double?) -> Color { guard let v else { return .kSub }; return v < 20 ? .kRed : v < 50 ? .kGold : .kTeal }
