@@ -7,6 +7,12 @@ extension ClosedRange where Bound == Double {
     var largeur: Double { upperBound - lowerBound }
 }
 
+/// Intervalle toujours valable : une borne absente ou inversée ne ferme pas l'app
+func plageSure(_ a: Double, _ b: Double) -> ClosedRange<Double> {
+    guard a.isFinite, b.isFinite else { return 0...1 }
+    return a < b ? a...b : a...(a + 1)
+}
+
 /// État d'un graphique : partie affichée, curseur et repère de comparaison. Partageable entre plusieurs courbes.
 struct EtatGraphe: Equatable {
     var vue: ClosedRange<Double>?        // partie affichée (nil : toute la période)
@@ -145,6 +151,11 @@ enum Fr {
         return h == 0 ? "\(t / 86400) j" : "\(t / 86400) j \(h) h"
     }
 
+    /// « 12,5 »
+    static func nombre(_ v: Double, _ d: Int) -> String {
+        String(format: "%.\(d)f", v == 0 ? 0 : v).replacingOccurrences(of: ".", with: ",").replacingOccurrences(of: "-", with: "−")
+    }
+
     /// Écart signé : « +0,12 » ou « −0,18 »
     static func signe(_ v: Double, _ d: Int) -> String {
         let t = String(format: "%.\(d)f", abs(v)).replacingOccurrences(of: ".", with: ",")
@@ -193,4 +204,43 @@ func graduationsNombre(_ r: ClosedRange<Double>) -> [Double] {
     let marge = 0.03 * r.largeur
     return stride(from: (r.lowerBound / pas).rounded(.up) * pas, through: r.upperBound, by: pas)
         .filter { $0 >= r.lowerBound + marge && $0 <= r.upperBound - marge }
+}
+
+/// Graduations rondes de l'axe vertical (pas de 1, 2, 2,5 ou 5), et leur nombre de décimales
+func graduationsY(_ r: ClosedRange<Double>, intervalles: Int) -> (valeurs: [Double], decimales: Int) {
+    guard r.largeur > 0, r.largeur.isFinite, intervalles > 0 else { return ([], 0) }
+    let brut = r.largeur / Double(intervalles), e = log10(brut).rounded(.down), p = pow(10, e)
+    let k = [1.0, 2, 2.5, 5].first { $0 * p >= brut * 0.999 } ?? 10
+    let pas = k * p, rang = Int(e) + (k == 10 ? 1 : 0)
+    let a = Int((r.lowerBound / pas - 1e-6).rounded(.up)), b = Int((r.upperBound / pas + 1e-6).rounded(.down))
+    guard a <= b else { return ([], 0) }
+    return ((a...b).map { Double($0) * pas }, max(0, k == 2.5 ? 1 - rang : -rang))
+}
+
+/// Pentes d'une courbe lissée qui ne dépasse jamais les mesures (Fritsch-Carlson)
+func pentesMonotones(_ x: [Double], _ y: [Double]) -> [Double] {
+    let n = x.count
+    guard n > 1 else { return Array(repeating: 0, count: n) }
+    var h: [Double] = [], d: [Double] = []           // largeur et pente de chaque intervalle
+    for i in 1..<n {
+        let l: Double = x[i] - x[i - 1], e: Double = y[i] - y[i - 1]
+        h.append(l)
+        d.append(l > 0 ? e / l : 0)
+    }
+    var m = [Double](repeating: 0, count: n)
+    m[0] = d[0]; m[n - 1] = d[n - 2]
+    for i in 1..<(n - 1) where d[i - 1] * d[i] > 0 {
+        let a: Double = 2 * h[i] + h[i - 1], b: Double = h[i] + 2 * h[i - 1]
+        let q: Double = a / d[i - 1] + b / d[i]
+        m[i] = (a + b) / q
+    }
+    return m
+}
+
+/// Axe horizontal : dates (secondes UNIX) ou niveau de charge en %
+enum Axe {
+    case temps, pourcent
+    func graduations(_ r: ClosedRange<Double>) -> [Double] { self == .temps ? Fr.graduations(r) : graduationsNombre(r) }
+    func graduation(_ x: Double, largeur: Double) -> String { self == .temps ? Fr.graduation(x, largeur: largeur) : "\(Int(x.rounded())) %" }
+    func plage(_ r: ClosedRange<Double>) -> String { self == .temps ? Fr.plage(r) : "\(Int(r.lowerBound.rounded())) → \(Int(r.upperBound.rounded())) %" }
 }

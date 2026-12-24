@@ -1,4 +1,3 @@
-import Charts
 import PhotosUI
 import SwiftUI
 
@@ -74,7 +73,7 @@ struct BornesView: View {
     private func graphique(_ cs: [(lieu: String, pts: [Pt])]) -> some View {
         let maxi = cs.flatMap { $0.pts.map(\.kw) }.max() ?? 10
         let couleur = { (i: Int) in Self.couleurs[i % Self.couleurs.count] }
-        return Graphique<Double, _>("Comparer les bornes", unite: "kW", domaine: 0...100, mini: 15, hauteur: 240,
+        return Graphique("Comparer les bornes", unite: "kW", axe: .pourcent, domaine: 0...100, mini: 15, hauteur: 240,
                                     legende: cs.indices.map { Legende(nom: cs[$0].lieu, couleur: couleur($0)) },
                                     echelle: { _ in 0...(maxi * 1.1) },
                                     lire: { x in
@@ -83,13 +82,7 @@ struct BornesView: View {
                                         let l = cs.compactMap { c in c.pts.first { $0.soc == k + 2.5 }.map { "\(c.lieu) \(fr($0.kw, 0)) kW" } }
                                         return Lecture(x: k + 2.5, y: nil, valeur: "De \(Int(k)) à \(Int(k + 5)) %", titre: l.isEmpty ? "Pas de mesure à ce niveau" : l.joined(separator: " · "), couleur: .kSub)
                                     }) { _ in
-            ForEach(cs.indices, id: \.self) { i in
-                ForEach(cs[i].pts.indices, id: \.self) { j in
-                    LineMark(x: .value("SOC", cs[i].pts[j].soc), y: .value("kW", cs[i].pts[j].kw), series: .value("Lieu", cs[i].lieu))
-                        .foregroundStyle(couleur(i))
-                        .interpolationMethod(.monotone)
-                }
-            }
+            cs.indices.map { i in .ligne(cs[i].pts.map { (x: $0.soc, y: $0.kw) }, couleur(i), lisse: true) }
         }
     }
 

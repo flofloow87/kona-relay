@@ -16,7 +16,7 @@ targets:
   KonaRelay:
     type: application
     platform: iOS
-    sources: [KonaRelayApp.swift, BLERelay.swift, RelayDonnees.swift, RelayCommandes.swift, RelayHA.swift, KonaData.swift, Store.swift, Live.swift, Shared.swift, ContentView.swift, SettingsView.swift, HistoryViews.swift, Insights.swift, Batterie12View.swift, StartIntent.swift, Extras.swift, KonaCar.swift, KonaSilhouette.swift, KonaPhoto.swift, KonaPhoto.png, Onglets.swift, Apercus.swift, Courbes.swift, Graphiques.swift, Assets.xcassets]
+    sources: [KonaRelayApp.swift, BLERelay.swift, RelayDonnees.swift, RelayCommandes.swift, RelayHA.swift, KonaData.swift, Store.swift, Live.swift, Shared.swift, ContentView.swift, SettingsView.swift, HistoryViews.swift, Insights.swift, Batterie12View.swift, StartIntent.swift, Extras.swift, KonaCar.swift, KonaSilhouette.swift, KonaPhoto.swift, KonaPhoto.png, Onglets.swift, Apercus.swift, Courbes.swift, Graphiques.swift, Dessin.swift, Assets.xcassets]
     dependencies:
       - target: KonaWidget
     entitlements:

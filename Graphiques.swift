@@ -1,36 +1,9 @@
-import Charts
 import SwiftUI
 import UIKit
 
 // Graphiques de l'app : curseur, zoom, écart entre deux points et plein écran, communs à toutes les courbes.
 // Un doigt : curseur (ou déplacement une fois zoomé). Appui long : curseur dans tous les cas. Deux doigts : zoom.
 // Double toucher : zoom, puis retour à la vue entière.
-
-// MARK: - Axe horizontal : date ou nombre
-protocol Abscisse: Plottable, Comparable {
-    init(nombre: Double)
-    var nombre: Double { get }
-    static func graduations(_ r: ClosedRange<Double>) -> [Self]
-    static func graduation(_ x: Double, largeur: Double) -> String
-    static func plage(_ r: ClosedRange<Double>) -> String
-}
-
-extension Date: Abscisse {
-    init(nombre: Double) { self.init(timeIntervalSince1970: nombre) }
-    var nombre: Double { timeIntervalSince1970 }
-    static func graduations(_ r: ClosedRange<Double>) -> [Date] { Fr.graduations(r).map(Date.init(nombre:)) }
-    static func graduation(_ x: Double, largeur: Double) -> String { Fr.graduation(x, largeur: largeur) }
-    static func plage(_ r: ClosedRange<Double>) -> String { Fr.plage(r) }
-}
-
-/// Nombre : niveau de charge en %
-extension Double: Abscisse {
-    init(nombre: Double) { self = nombre }
-    var nombre: Double { self }
-    static func graduations(_ r: ClosedRange<Double>) -> [Double] { graduationsNombre(r) }
-    static func graduation(_ x: Double, largeur: Double) -> String { "\(Int(x.rounded())) %" }
-    static func plage(_ r: ClosedRange<Double>) -> String { "\(Int(r.lowerBound.rounded())) → \(Int(r.upperBound.rounded())) %" }
-}
 
 /// Ce que le curseur lit : la mesure la plus proche du doigt
 struct Lecture {
@@ -51,8 +24,9 @@ struct Legende: Identifiable {
 }
 
 // MARK: - Graphique
-struct Graphique<X: Abscisse, C: ChartContent>: View {
+struct Graphique: View {
     private let nom: String, unite: String
+    private let axe: Axe
     private let domaine: ClosedRange<Double>
     private let mini: Double
     private let hauteur: CGFloat
@@ -61,7 +35,7 @@ struct Graphique<X: Abscisse, C: ChartContent>: View {
     private let echelle: (ClosedRange<Double>) -> ClosedRange<Double>
     private let lire: (Double) -> Lecture?
     private let ecart: ((Lecture, Lecture) -> String)?
-    private let contenu: (ClosedRange<Double>) -> C
+    private let traces: (ClosedRange<Double>) -> [Trace]
     @State private var propre = EtatGraphe()
     @State private var plein = false
 
@@ -71,17 +45,16 @@ struct Graphique<X: Abscisse, C: ChartContent>: View {
     ///   - echelle: échelle verticale pour la partie affichée
     ///   - lire: mesure la plus proche d'une abscisse
     ///   - ecart: texte de l'écart entre deux mesures, de la plus ancienne à la plus récente
-    ///   - contenu: courbes à tracer pour la partie affichée
-    init(_ nom: String, unite: String, domaine: ClosedRange<X>, mini: Double, hauteur: CGFloat = 220, legende: [Legende] = [],
+    ///   - traces: courbes à tracer pour la partie affichée
+    init(_ nom: String, unite: String, axe: Axe = .temps, domaine: ClosedRange<Double>, mini: Double, hauteur: CGFloat = 220, legende: [Legende] = [],
          etat: Binding<EtatGraphe>? = nil,
          echelle: @escaping (ClosedRange<Double>) -> ClosedRange<Double>,
          lire: @escaping (Double) -> Lecture?,
          ecart: ((Lecture, Lecture) -> String)? = nil,
-         @ChartContentBuilder contenu: @escaping (ClosedRange<Double>) -> C) {
-        self.nom = nom; self.unite = unite; self.mini = mini; self.hauteur = hauteur; self.legende = legende
-        let a = domaine.lowerBound.nombre
-        self.domaine = a...max(domaine.upperBound.nombre, a + mini)
-        self.partage = etat; self.echelle = echelle; self.lire = lire; self.ecart = ecart; self.contenu = contenu
+         traces: @escaping (ClosedRange<Double>) -> [Trace]) {
+        self.nom = nom; self.unite = unite; self.axe = axe; self.mini = mini; self.hauteur = hauteur; self.legende = legende
+        self.domaine = plageSure(domaine.lowerBound, max(domaine.upperBound, domaine.lowerBound + mini))
+        self.partage = etat; self.echelle = echelle; self.lire = lire; self.ecart = ecart; self.traces = traces
     }
 
     var body: some View {
@@ -92,14 +65,15 @@ struct Graphique<X: Abscisse, C: ChartContent>: View {
     }
 
     private func surface(_ fermer: (() -> Void)?) -> some View {
-        SurfaceGraphe<X, C>(nom: nom, unite: unite, domaine: domaine, mini: mini, hauteur: fermer == nil ? hauteur : nil, legende: legende,
-                            etat: partage ?? $propre, echelle: echelle, lire: lire, ecart: ecart, contenu: contenu,
+        SurfaceGraphe(nom: nom, unite: unite, axe: axe, domaine: domaine, mini: mini, hauteur: fermer == nil ? hauteur : nil, legende: legende,
+                            etat: partage ?? $propre, echelle: echelle, lire: lire, ecart: ecart, traces: traces,
                             pleinEcran: { if let fermer { fermer() } else { plein = true } }, reduit: fermer != nil)
     }
 }
 
-private struct SurfaceGraphe<X: Abscisse, C: ChartContent>: View {
+private struct SurfaceGraphe: View {
     let nom: String, unite: String
+    let axe: Axe
     let domaine: ClosedRange<Double>
     let mini: Double
     let hauteur: CGFloat?
@@ -108,7 +82,7 @@ private struct SurfaceGraphe<X: Abscisse, C: ChartContent>: View {
     let echelle: (ClosedRange<Double>) -> ClosedRange<Double>
     let lire: (Double) -> Lecture?
     let ecart: ((Lecture, Lecture) -> String)?
-    let contenu: (ClosedRange<Double>) -> C
+    let traces: (ClosedRange<Double>) -> [Trace]
     let pleinEcran: () -> Void
     let reduit: Bool                                 // déjà en plein écran : le bouton referme
 
@@ -116,41 +90,30 @@ private struct SurfaceGraphe<X: Abscisse, C: ChartContent>: View {
     @State private var ancre = 0.0                   // abscisse sous les doigts au début du zoom
     @State private var surRepere = false             // le doigt déplace le second trait
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @ScaledMetric(relativeTo: .caption2) private var police: CGFloat = 1
 
     var body: some View {
         let vue = partie(etat.vue)
         let y = echelle(partie(etat.vueY))
         let a = etat.curseur.flatMap(lire), b = etat.repere.flatMap(lire)
+        let m = MargesGraphe(police)
         VStack(alignment: .leading, spacing: 8) {
             entete(vue, a, b)
-            Chart {
-                contenu(vue)
-                if let b { trait(b, tirets: true) }
-                if let a { trait(a, tirets: false) }
+            DessinGraphe(vue: vue, y: y, axe: axe, unite: unite, marges: m, lignesY: (hauteur ?? 200) < 130 ? 3 : 5,
+                         marques: [b.map { Marque(x: $0.x, y: $0.y, couleur: $0.couleur, tirets: true) },
+                                   a.map { Marque(x: $0.x, y: $0.y, couleur: $0.couleur) }].compactMap { $0 },
+                         traces: traces)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(nom)
+            .accessibilityValue(textes(vue, a, b).haut)
+            .accessibilityAdjustableAction { sens in
+                // VoiceOver : balayer vers le haut ou le bas déplace le curseur
+                let pas = (sens == .increment ? 0.05 : -0.05) * vue.largeur
+                etat.curseur = min(max((etat.curseur ?? vue.lowerBound + vue.largeur / 2) + pas, vue.lowerBound), vue.upperBound)
             }
-            .chartXScale(domain: X(nombre: vue.lowerBound)...X(nombre: vue.upperBound))
-            .chartYScale(domain: y)
-            .chartXAxis {
-                AxisMarks(values: X.graduations(vue)) { v in
-                    AxisGridLine()
-                    AxisValueLabel(anchor: .top) {
-                        if let x = v.as(X.self) { Text(X.graduation(x.nombre, largeur: vue.largeur)) }
-                    }
-                }
-            }
-            .chartYAxis { AxisMarks(values: .automatic(desiredCount: (hauteur ?? 200) < 130 ? 3 : 5)) }      // petite courbe : les nombres se chevauchent
-            .chartYAxisLabel(unite)
-            .chartLegend(.hidden)
-            .chartPlotStyle { $0.clipped() }
-            .chartOverlay { p in
-                GeometryReader { g in
-                    if let f = p.plotFrame {
-                        let r = g[f]
-                        GestesGraphe(nom: nom, zoome: etat.vue != nil, action: geste)
-                            .frame(width: r.width, height: r.height)
-                            .offset(x: r.minX, y: r.minY)
-                    }
-                }
+            .overlay {
+                GestesGraphe(nom: nom, zoome: etat.vue != nil, action: geste)
+                    .padding(EdgeInsets(top: m.haut, leading: 0, bottom: m.bas, trailing: m.droite))
             }
             .frame(height: hauteur)
             .frame(maxHeight: hauteur == nil ? .infinity : nil)
@@ -163,16 +126,6 @@ private struct SurfaceGraphe<X: Abscisse, C: ChartContent>: View {
         v.flatMap { borner($0.lowerBound, max($0.largeur, mini), domaine) } ?? domaine
     }
 
-    @ChartContentBuilder private func trait(_ l: Lecture, tirets: Bool) -> some ChartContent {
-        RuleMark(x: .value("Repère", X(nombre: l.x)))
-            .foregroundStyle(Color.primary.opacity(0.6))
-            .lineStyle(StrokeStyle(lineWidth: 1, dash: tirets ? [4, 3] : []))
-        if let y = l.y {
-            PointMark(x: .value("Repère", X(nombre: l.x)), y: .value("Valeur", y)).symbolSize(110).foregroundStyle(Color.kBg1)
-            PointMark(x: .value("Repère", X(nombre: l.x)), y: .value("Valeur", y)).symbolSize(55).foregroundStyle(l.couleur)
-        }
-    }
-
     // MARK: Lecture et boutons, au-dessus de la courbe : le doigt ne les cache pas
     private func textes(_ vue: ClosedRange<Double>, _ a: Lecture?, _ b: Lecture?) -> (haut: String, bas: String, couleur: Color?) {
         if let a, let b, let ecart {
@@ -181,7 +134,7 @@ private struct SurfaceGraphe<X: Abscisse, C: ChartContent>: View {
         }
         // curseur sorti de la partie affichée : la période, pas une valeur qu'on ne voit plus
         if let a, let c = etat.curseur, vue.contains(c) || vue.contains(a.x) { return (a.valeur, [a.titre, a.detail].filter { !$0.isEmpty }.joined(separator: "\n"), a.couleur) }
-        return (X.plage(vue), etat.vue == nil ? "Glisse ou touche pour lire, pince pour zoomer" : "Glisse pour te déplacer, appui long pour lire", nil)
+        return (axe.plage(vue), etat.vue == nil ? "Glisse ou touche pour lire, pince pour zoomer" : "Glisse pour te déplacer, appui long pour lire", nil)
     }
 
     private func entete(_ vue: ClosedRange<Double>, _ a: Lecture?, _ b: Lecture?) -> some View {
@@ -264,7 +217,7 @@ private struct SurfaceGraphe<X: Abscisse, C: ChartContent>: View {
     private func anime(_ f: () -> Void) { withAnimation(reduce ? nil : .snappy(duration: 0.3), f) }
 }
 
-private struct LegendeGraphe: View {
+struct LegendeGraphe: View {
     let items: [Legende]
     var body: some View {
         // passe à la ligne quand la place manque (grande police, noms de bornes)
@@ -420,23 +373,6 @@ struct SansReseau: View {
     }
 }
 
-// MARK: - Barres : toucher une barre affiche sa valeur
-extension View {
-    /// `choix` : catégorie touchée ; un second toucher la retire
-    func toucherBarre(_ choix: Binding<String?>) -> some View {
-        chartOverlay { p in
-            GeometryReader { g in
-                Rectangle().fill(.clear).contentShape(Rectangle())
-                    .onTapGesture { l in
-                        guard let f = p.plotFrame, let c: String = p.value(atX: l.x - g[f].minX) else { return }
-                        withAnimation(.snappy(duration: 0.2)) { choix.wrappedValue = choix.wrappedValue == c ? nil : c }
-                    }
-            }
-        }
-        .sensoryFeedback(.selection, trigger: choix.wrappedValue)
-    }
-}
-
 // MARK: - Courbes d'un trajet ou d'une recharge
 /// Mesures d'une grandeur, triées par date
 struct Serie {
@@ -461,7 +397,7 @@ struct CourbeMesures: View {
     var body: some View {
         let s = serie, g = genre
         let d = domaine ?? (s.xs.first ?? 0)...(s.xs.last ?? 1)
-        Graphique<Date, _>(g.nom, unite: g.unite, domaine: Date(nombre: d.lowerBound)...Date(nombre: d.upperBound), mini: min(300, max(d.largeur / 2, 1)),
+        Graphique(g.nom, unite: g.unite, domaine: d, mini: min(300, max(d.largeur / 2, 1)),
                            hauteur: hauteur, etat: etat,
                            echelle: { g.echelle(s.bornes($0)) },
                            lire: { x in
@@ -472,18 +408,11 @@ struct CourbeMesures: View {
                            ecart: { a, b in "\(g.ecart((b.y ?? 0) - (a.y ?? 0))) en \(Fr.duree(b.x - a.x))" }) { vue in
             let l = mesuresVisibles(s.xs, s.vs, vue, tranches: g == .puissance ? 60 : 200)
             if g == .puissance {
-                let large = max(2, min(12, 220 / Double(max(l.count, 1))))
-                ForEach(l, id: \.self) { i in
-                    BarMark(x: .value("Heure", Date(nombre: s.xs[i])), yStart: .value("Zéro", 0), yEnd: .value("kW", s.vs[i]), width: .fixed(large))
-                        .foregroundStyle(g.couleur(s.vs[i]))
-                }
-                RuleMark(y: .value("Zéro", 0)).foregroundStyle(Color.primary.opacity(0.2))
-            } else {
-                ForEach(l, id: \.self) { i in
-                    LineMark(x: .value("Heure", Date(nombre: s.xs[i])), y: .value(g.nom, s.vs[i]))
-                        .foregroundStyle(g.couleur(s.vs[i])).interpolationMethod(.monotone)
-                }
+                let large = max(2, min(12, 220 / CGFloat(max(l.count, 1))))
+                return [.barres(l.map { PointGraphe(x: s.xs[$0], y: s.vs[$0], couleur: g.couleur(s.vs[$0])) }, largeur: large),
+                        .seuil(0, Color.primary.opacity(0.2))]
             }
+            return [.ligne(l.map { (x: s.xs[$0], y: s.vs[$0]) }, g.couleur(0), lisse: true)]
         }
     }
 }
