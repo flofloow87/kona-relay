@@ -35,7 +35,7 @@ struct Graphique: View {
     private let echelle: (ClosedRange<Double>) -> ClosedRange<Double>
     private let lire: (Double) -> Lecture?
     private let ecart: ((Lecture, Lecture) -> String)?
-    private let traces: (ClosedRange<Double>) -> [Trace]
+    private let traces: (ClosedRange<Double>) -> [TraceGraphe]
     @State private var propre = EtatGraphe()
     @State private var plein = false
 
@@ -51,7 +51,7 @@ struct Graphique: View {
          echelle: @escaping (ClosedRange<Double>) -> ClosedRange<Double>,
          lire: @escaping (Double) -> Lecture?,
          ecart: ((Lecture, Lecture) -> String)? = nil,
-         traces: @escaping (ClosedRange<Double>) -> [Trace]) {
+         traces: @escaping (ClosedRange<Double>) -> [TraceGraphe]) {
         self.nom = nom; self.unite = unite; self.axe = axe; self.mini = mini; self.hauteur = hauteur; self.legende = legende
         self.domaine = plageSure(domaine.lowerBound, max(domaine.upperBound, domaine.lowerBound + mini))
         self.partage = etat; self.echelle = echelle; self.lire = lire; self.ecart = ecart; self.traces = traces
@@ -82,7 +82,7 @@ private struct SurfaceGraphe: View {
     let echelle: (ClosedRange<Double>) -> ClosedRange<Double>
     let lire: (Double) -> Lecture?
     let ecart: ((Lecture, Lecture) -> String)?
-    let traces: (ClosedRange<Double>) -> [Trace]
+    let traces: (ClosedRange<Double>) -> [TraceGraphe]
     let pleinEcran: () -> Void
     let reduit: Bool                                 // déjà en plein écran : le bouton referme
 

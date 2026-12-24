@@ -4,7 +4,7 @@ import SwiftUI
 // Tout est tracé dans un Canvas : aucun type générique, aucune vue par mesure.
 
 /// Ce qu'un graphique trace, du fond vers l'avant
-enum Trace {
+enum TraceGraphe {
     case bande(ClosedRange<Double>, Color)
     case seuil(Double, Color, tirets: [CGFloat] = [])
     case ligne([(x: Double, y: Double)], Color, epaisseur: CGFloat = 2, tirets: [CGFloat] = [], lisse: Bool = false)
@@ -65,10 +65,10 @@ struct DessinGraphe: View, Animatable {
     private let marges: MargesGraphe
     private let lignesY: Int
     private let marques: [Marque]
-    private let traces: (ClosedRange<Double>) -> [Trace]
+    private let traces: (ClosedRange<Double>) -> [TraceGraphe]
 
     init(vue: ClosedRange<Double>, y: ClosedRange<Double>, axe: Axe, unite: String, marges: MargesGraphe, lignesY: Int,
-         marques: [Marque], traces: @escaping (ClosedRange<Double>) -> [Trace]) {
+         marques: [Marque], traces: @escaping (ClosedRange<Double>) -> [TraceGraphe]) {
         x0 = vue.lowerBound; x1 = vue.upperBound; y0 = y.lowerBound; y1 = y.upperBound
         self.axe = axe; self.unite = unite; self.marges = marges; self.lignesY = lignesY; self.marques = marques; self.traces = traces
     }

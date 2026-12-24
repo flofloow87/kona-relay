@@ -179,7 +179,7 @@ struct Batterie12View: View {
                 if c.troncon[i] != n { lignes.append([]); n = c.troncon[i] }
                 lignes[lignes.count - 1].append((x: c.xs[i], y: c.vs[i]))
             }
-            var t: [Trace] = c.bandes.filter { $0.r.overlaps(vue) }.map { .bande($0.r, $0.etat.couleur.opacity(0.28)) }
+            var t: [TraceGraphe] = c.bandes.filter { $0.r.overlaps(vue) }.map { .bande($0.r, $0.etat.couleur.opacity(0.28)) }
             t.append(.seuil(12.4, Self.rouge, tirets: [4, 4]))
             t += lignes.map { .ligne($0, .kTeal, epaisseur: 1.5) }
             t.append(.points(l.filter { c.hl[$0] }.map { PointGraphe(x: c.xs[$0], y: c.vs[$0], couleur: .kBlue) }, diametre: 4))
