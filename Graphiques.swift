@@ -138,7 +138,7 @@ private struct SurfaceGraphe<X: Abscisse, C: ChartContent>: View {
                     }
                 }
             }
-            .chartYAxis { AxisMarks(values: .automatic(desiredCount: 5)) }
+            .chartYAxis { AxisMarks(values: .automatic(desiredCount: (hauteur ?? 200) < 130 ? 3 : 5)) }      // petite courbe : les nombres se chevauchent
             .chartYAxisLabel(unite)
             .chartLegend(.hidden)
             .chartPlotStyle { $0.clipped() }
@@ -179,7 +179,8 @@ private struct SurfaceGraphe<X: Abscisse, C: ChartContent>: View {
             let (d, f) = a.x <= b.x ? (a, b) : (b, a)
             return (ecart(d, f), "\(d.valeur), \(d.titre)\n\(f.valeur), \(f.titre)", nil)
         }
-        if let a { return (a.valeur, [a.titre, a.detail].filter { !$0.isEmpty }.joined(separator: "\n"), a.couleur) }
+        // curseur sorti de la partie affichée : la période, pas une valeur qu'on ne voit plus
+        if let a, let c = etat.curseur, vue.contains(c) || vue.contains(a.x) { return (a.valeur, [a.titre, a.detail].filter { !$0.isEmpty }.joined(separator: "\n"), a.couleur) }
         return (X.plage(vue), etat.vue == nil ? "Glisse ou touche pour lire, pince pour zoomer" : "Glisse pour te déplacer, appui long pour lire", nil)
     }
 
@@ -267,7 +268,7 @@ private struct LegendeGraphe: View {
     let items: [Legende]
     var body: some View {
         // passe à la ligne quand la place manque (grande police, noms de bornes)
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 12, alignment: .leading)], alignment: .leading, spacing: 4) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 12, alignment: .leading)], alignment: .leading, spacing: 4) {
             ForEach(items) { i in
                 HStack(spacing: 6) {
                     Group {

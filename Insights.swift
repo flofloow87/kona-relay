@@ -396,7 +396,8 @@ struct HomeCharge: Codable, Identifiable {
 
     /// Recharges maison de Home Assistant, la plus récente d'abord ; garde la liste en cache
     static func charger(_ r: BLERelay) async -> [HomeCharge] {
-        guard let l: [HomeCharge] = await r.haJSON("recharges_maison.json") else { return enCache }
+        let f: FichierHA<[HomeCharge]>? = await r.haGraphique("recharges_maison.json")
+        guard let l = f?.v else { return enCache }
         let triee = l.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
         memoire = triee
         if let d = try? JSONEncoder().encode(triee) { UserDefaults.standard.set(d, forKey: cleCache) }

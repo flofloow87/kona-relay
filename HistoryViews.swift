@@ -112,6 +112,8 @@ struct TripDetail: View {
                                 Circle().fill(.white).frame(width: 16, height: 16)
                                     .overlay(Circle().strokeBorder(Color.black.opacity(0.7), lineWidth: 3))
                                     .shadow(radius: 3)
+                                    .accessibilityElement()
+                                    .accessibilityLabel("Position du curseur")
                             }
                             .annotationTitles(.hidden)
                         }
@@ -120,8 +122,11 @@ struct TripDetail: View {
                     .listRowInsets(EdgeInsets())
                     HStack(spacing: 12) {
                         ForEach(0..<4, id: \.self) { i in
-                            Label(["Récupération", "Faible", "Moyenne", "Forte"][i], systemImage: "circle.fill")
-                                .font(.caption2).foregroundStyle(Self.couleurs[i])
+                            HStack(spacing: 5) {
+                                Circle().fill(Self.couleurs[i]).frame(width: 8, height: 8)
+                                Text(["Récupération", "Faible", "Moyenne", "Forte"][i]).font(.caption2).foregroundStyle(Color.kSub)
+                                    .lineLimit(1).minimumScaleFactor(0.7)
+                            }
                         }
                     }
                 } else {

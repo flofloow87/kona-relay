@@ -9,7 +9,7 @@ final class KonaEssais: XCTestCase {
 
     private func ouvrir(_ ecran: String) {
         app = XCUIApplication()
-        app.launchArguments = ["-essai", ecran]
+        app.launchArguments = ["-essai", ecran, "-AppleLocale", "fr_FR"]      // région de l'iPhone de Flo
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20))
         sleep(2)
@@ -63,8 +63,9 @@ final class KonaEssais: XCTestCase {
         XCTAssertTrue(app.buttons["Tout voir"].exists, "le zoom doit être actif")
         capture("12v-5-zoom")
         if app.buttons["Tout voir"].exists {
-            // retirer le curseur pour lire la période affichée
+            let zoome = lecture(i)
             glisser(g, CGVector(dx: 0.3, dy: 0.5), CGVector(dx: 0.8, dy: 0.5))
+            XCTAssertNotEqual(lecture(i), zoome, "la courbe doit se déplacer")
             capture("12v-6-deplacement")
             glisser(g, CGVector(dx: 0.3, dy: 0.5), CGVector(dx: 0.6, dy: 0.5), appui: 0.6)
             capture("12v-7-appui-long")
@@ -94,13 +95,17 @@ final class KonaEssais: XCTestCase {
         sleep(3)
         capture("trajet-1")
         let g = surface("Puissance")
-        for _ in 0..<3 where !(g.exists && g.frame.maxY < app.frame.maxY - 60) { glisser(app.windows.firstMatch, CGVector(dx: 0.5, dy: 0.85), CGVector(dx: 0.5, dy: 0.6)) }
+        // la carte et la courbe tiennent ensemble à l'écran : le point blanc doit être visible
+        XCTAssertTrue(g.waitForExistence(timeout: 5))
+        g.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5)).tap(); sleep(1)
+        capture("trajet-2-carte")
+        XCTAssertTrue(app.descendants(matching: .any)["Position du curseur"].firstMatch.exists, "point du curseur sur la carte")
         glisser(g, CGVector(dx: 0.2, dy: 0.5), CGVector(dx: 0.6, dy: 0.5))
         XCTAssertTrue(lecture(0).contains("kW") && lecture(0).contains("km/h"), lecture(0))
-        capture("trajet-2-curseur-et-carte")
+        capture("trajet-3-curseur")
         g.pinch(withScale: 4, velocity: 3); sleep(1)
         app.swipeUp(velocity: .slow); sleep(1)
-        capture("trajet-3-courbes-synchronisees")
+        capture("trajet-4-courbes-synchronisees")
     }
 
     func testRechargeMaison() {
@@ -113,7 +118,7 @@ final class KonaEssais: XCTestCase {
         glisser(g, CGVector(dx: 0.2, dy: 0.5), CGVector(dx: 0.7, dy: 0.5))
         XCTAssertTrue(lecture(0).contains("kW"), lecture(0))
         capture("maison-3-curseur")
-        XCTAssertTrue(app.navigationBars.buttons.element(boundBy: 0).exists)
+        XCTAssertEqual(app.navigationBars.buttons.element(boundBy: 0).label, "Retour")
     }
 
     func testBarres() {
