@@ -97,9 +97,9 @@ final class KonaEssais: XCTestCase {
         let g = surface("Puissance")
         // la carte et la courbe tiennent ensemble à l'écran : le point blanc doit être visible
         XCTAssertTrue(g.waitForExistence(timeout: 5))
-        g.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5)).tap(); sleep(1)
+        g.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5)).tap()
+        XCTAssertTrue(app.descendants(matching: .any)["Position du curseur"].firstMatch.waitForExistence(timeout: 15), "toucher la courbe : point sur la carte")
         capture("trajet-2-carte")
-        XCTAssertTrue(app.descendants(matching: .any)["Position du curseur"].firstMatch.exists, "point du curseur sur la carte")
         glisser(g, CGVector(dx: 0.2, dy: 0.5), CGVector(dx: 0.6, dy: 0.5))
         XCTAssertTrue(lecture(0).contains("kW") && lecture(0).contains("km/h"), lecture(0))
         capture("trajet-3-curseur")
@@ -111,10 +111,11 @@ final class KonaEssais: XCTestCase {
     func testRechargeMaison() {
         ouvrir("maison")
         capture("maison-1-liste")
-        app.cells.element(boundBy: 0).tap(); sleep(2)
+        // la première cellule est le titre de la section
+        app.buttons.matching(NSPredicate(format: "label CONTAINS '3,61'")).firstMatch.tap(); sleep(2)
         capture("maison-2-detail")
         let g = surface("Puissance")
-        XCTAssertTrue(g.waitForExistence(timeout: 5))
+        XCTAssertTrue(g.waitForExistence(timeout: 15))
         glisser(g, CGVector(dx: 0.2, dy: 0.5), CGVector(dx: 0.7, dy: 0.5))
         XCTAssertTrue(lecture(0).contains("kW"), lecture(0))
         capture("maison-3-curseur")

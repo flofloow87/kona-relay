@@ -3,6 +3,11 @@ name: essais
 on:
   pull_request:
   workflow_dispatch:
+    inputs:
+      mac:
+        description: "Machine"
+        type: choice
+        options: [macos-15, macos-15-intel]
 concurrency:
   group: essais-${{ github.ref }}
   cancel-in-progress: true
@@ -10,8 +15,9 @@ permissions:
   contents: read
 jobs:
   simulateur:
-    runs-on: macos-15-intel      # les Mac Apple Silicon de GitHub manquent souvent : essai abandonné après 15 min sans démarrer (24/12/2026)
-    timeout-minutes: 45
+    # Intel (choix à la main) : trois fois plus lent, mais disponible quand GitHub n'a plus de Mac Apple Silicon libre
+    runs-on: ${{ inputs.mac || 'macos-15' }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Calculs des graphiques
@@ -30,6 +36,7 @@ jobs:
         run: |
           set -o pipefail
           ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; l=[x for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'] in ('iPhone 16','iPhone 15')]; print(l[-1]['udid'])")
+          xcrun simctl bootstatus "$ID" -b          # démarrage terminé avant le premier geste
           xcodebuild test -project KonaRelay.xcodeproj -scheme KonaEssais -destination "id=$ID" -resultBundlePath r.xcresult \
             CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- 2>&1 | grep -vE "^(Compile|Swift|Ld|Copy|Process|Write|Create|Register|Touch|builtin|    )" | tail -150
       - name: Captures
