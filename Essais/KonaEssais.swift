@@ -140,7 +140,9 @@ final class KonaEssais: XCTestCase {
         glisser(g, CGVector(dx: 0.2, dy: 0.5), CGVector(dx: 0.7, dy: 0.5))
         XCTAssertTrue(lecture(0).contains("kW"), lecture(0))
         capture("maison-3-curseur")
-        XCTAssertEqual(app.navigationBars.buttons.element(boundBy: 0).label, "Retour")
+        // en français : « Retour » sur iOS 18, « Précédent » (une flèche seule) sur iOS 27
+        let retour = app.navigationBars.buttons.element(boundBy: 0).label
+        XCTAssertTrue(["Retour", "Précédent"].contains(retour), retour)
     }
 
     func testBarres() {
