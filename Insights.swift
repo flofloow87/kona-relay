@@ -1,4 +1,3 @@
-import Charts
 import CoreLocation
 import MapKit
 import SwiftUI
@@ -87,25 +86,11 @@ struct BilansView: View {
                 Text(charge ? "Chargement…" : "Aucun bilan pour l'instant : le premier arrive le 1er du mois.").foregroundStyle(.secondary)
             } else {
                 Section("Coût par mois") {
-                    Chart {
-                        ForEach(bilans, id: \.mois) { b in
-                            BarMark(x: .value("Mois", b.mois), y: .value("€", b.cout_electricite))
-                                .foregroundStyle(by: .value("Type", "Électricité")).position(by: .value("Type", "Électricité"))
-                                .opacity(choix == nil || choix == b.mois ? 1 : 0.35)
-                            BarMark(x: .value("Mois", b.mois), y: .value("€", b.cout_thermique))
-                                .foregroundStyle(by: .value("Type", "Thermique")).position(by: .value("Type", "Thermique"))
-                                .opacity(choix == nil || choix == b.mois ? 1 : 0.35)
-                        }
-                    }
-                    .chartForegroundStyleScale(["Électricité": Color.kTeal, "Thermique": Color.kRed.opacity(0.7)])
-                    .chartXAxis {
-                        AxisMarks { v in
-                            AxisValueLabel { if let m = v.as(String.self) { Text(court(m)) } }
-                        }
-                    }
-                    .chartYAxisLabel("€")
-                    .toucherBarre($choix)
-                    .frame(height: 200)
+                    GraphiqueBarres(barres: bilans.map { b in
+                        Barre(nom: b.mois, axe: court(b.mois), valeurs: [(v: b.cout_electricite, couleur: Color.kTeal), (v: b.cout_thermique, couleur: Color.kRed.opacity(0.7))],
+                              lu: "\(euros(b.cout_electricite)) contre \(euros(b.cout_thermique))")
+                    }, unite: "€", hauteur: 200, choix: $choix)
+                    LegendeGraphe(items: [Legende(nom: "Électricité", couleur: .kTeal, genre: .bande), Legende(nom: "Thermique", couleur: .kRed, genre: .bande)])
                     if let b = bilans.first(where: { $0.mois == choix }) {
                         LabeledContent(long(b.mois), value: "\(euros(b.cout_electricite)) contre \(euros(b.cout_thermique))")
                     } else {
@@ -188,20 +173,18 @@ struct SOHView: View {
         // un mois au moins, avec une marge de chaque côté pour les premiers points
         let a = s.xs.first ?? 0, b = max(s.xs.last ?? 0, a + 30 * 86400), marge = (b - a) * 0.06
         let y = max(70, (s.vs.min() ?? 90) - 3)...100
-        return Graphique<Date, _>("État de santé", unite: "%", domaine: Date(nombre: a - marge)...Date(nombre: b + marge), mini: 30 * 86400,
+        return Graphique("État de santé", unite: "%", domaine: (a - marge)...(b + marge), mini: 30 * 86400,
                                   echelle: { _ in y },
                                   lire: { x in
                                       plusProche(s.xs, x).map { i in
                                           Lecture(x: s.xs[i], y: s.vs[i], valeur: "\(fr(s.vs[i])) %",
-                                                  titre: Date(nombre: s.xs[i]).formatted(.dateTime.day().month(.wide).year().locale(Fr.locale)),
+                                                  titre: Date(timeIntervalSince1970: s.xs[i]).formatted(.dateTime.day().month(.wide).year().locale(Fr.locale)),
                                                   detail: mesures[i].km.map { "à \(Int($0).formatted(.number.locale(Fr.locale))) km" } ?? "")
                                       }
                                   },
                                   ecart: { a, b in "\(Fr.signe((b.y ?? 0) - (a.y ?? 0), 1)) point en \(Fr.duree(b.x - a.x))" }) { _ in
-            ForEach(s.xs.indices, id: \.self) { i in
-                LineMark(x: .value("Mois", Date(nombre: s.xs[i])), y: .value("SOH", s.vs[i])).foregroundStyle(Color.kTeal)
-                PointMark(x: .value("Mois", Date(nombre: s.xs[i])), y: .value("SOH", s.vs[i])).foregroundStyle(Color.kTeal)
-            }
+            [.ligne(s.xs.indices.map { (x: s.xs[$0], y: s.vs[$0]) }, .kTeal),
+             .points(s.xs.indices.map { PointGraphe(x: s.xs[$0], y: s.vs[$0], couleur: .kTeal) }, diametre: 7)]
         }
     }
 
@@ -525,17 +508,9 @@ struct SpeedConsoView: View {
                 Text("Pas encore assez de mesures : il faut quelques trajets enregistrés par l'app à différentes vitesses.").foregroundStyle(.secondary)
             } else {
                 Section {
-                    Chart {
-                        ForEach(tr.indices, id: \.self) { i in
-                            BarMark(x: .value("Vitesse", tr[i].nom), y: .value("kWh/100", tr[i].c))
-                                .foregroundStyle(tr[i].c > 20 ? Color.kRed : tr[i].c > 15 ? Color.kGold : Color.kTeal)
-                                .opacity(choix == nil || choix == tr[i].nom ? 1 : 0.35)
-                                .annotation(position: .top) { Text(fr(tr[i].c)).font(.caption2) }
-                        }
-                    }
-                    .chartXAxisLabel("km/h").chartYAxisLabel("kWh/100 km")
-                    .toucherBarre($choix)
-                    .frame(height: 230)
+                    GraphiqueBarres(barres: tr.map { t in
+                        Barre(nom: t.nom, valeurs: [(v: t.c, couleur: t.c > 20 ? Color.kRed : t.c > 15 ? Color.kGold : Color.kTeal)], texte: fr(t.c), lu: "\(fr(t.c)) kWh/100 km")
+                    }, unite: "kWh/100 km", uniteX: "km/h", choix: $choix)
                     if let t = tr.first(where: { $0.nom == choix }) {
                         LabeledContent("\(t.nom) km/h", value: "\(fr(t.c)) kWh/100 km")
                         LabeledContent("Autonomie à 100 %", value: "\(Int(6400 / t.c)) km")
@@ -584,16 +559,9 @@ struct TempConsoView: View {
                 Text(err ?? (f == nil ? "Chargement…" : "Pas encore assez de trajets : il faut 50 km dans une même tranche de température.")).foregroundStyle(.secondary)
             } else {
                 Section {
-                    Chart(tr) { t in
-                        BarMark(x: .value("Température", t.nom), y: .value("kWh/100", t.c), width: .ratio(0.6))
-                            .foregroundStyle(Color.kBlue)
-                            .cornerRadius(4)
-                            .opacity(choix == nil || choix == t.nom ? 1 : 0.35)
-                            .annotation(position: .top) { Text(fr(t.c)).font(.caption2) }
-                    }
-                    .chartXAxisLabel("°C dehors").chartYAxisLabel("kWh/100 km")
-                    .toucherBarre($choix)
-                    .frame(height: 230)
+                    GraphiqueBarres(barres: tr.map { t in
+                        Barre(nom: t.nom, valeurs: [(v: t.c, couleur: Color.kBlue)], texte: fr(t.c), lu: "\(fr(t.c)) kWh/100 km")
+                    }, unite: "kWh/100 km", uniteX: "°C dehors", choix: $choix)
                     if let t = tr.first(where: { $0.nom == choix }) {
                         LabeledContent("\(t.nom) °C", value: "\(fr(t.c)) kWh/100 km")
                         LabeledContent("Autonomie à 100 %", value: "\(Int(6400 / t.c)) km")
@@ -680,7 +648,7 @@ struct PneusView: View {
         let xs = l.map(\.x), roues = Self.roues
         let tous = l.flatMap { m in roues.map { m.p[keyPath: $0.v] } }
         let y = ((tous.min() ?? 2.4) - 0.05)...((tous.max() ?? 2.6) + 0.05)
-        return Graphique<Date, _>("Pression des pneus", unite: "bar", domaine: Date(nombre: (xs.first ?? 0) - 43200)...Date(nombre: (xs.last ?? 0) + 43200), mini: 5 * 86400,
+        return Graphique("Pression des pneus", unite: "bar", domaine: ((xs.first ?? 0) - 43200)...((xs.last ?? 0) + 43200), mini: 5 * 86400,
                                   legende: roues.map { Legende(nom: $0.nom, couleur: $0.couleur, genre: $0.arriere ? .tirets : .ligne) },
                                   echelle: { _ in y },
                                   lire: { x in
@@ -689,13 +657,7 @@ struct PneusView: View {
                                           return Lecture(x: xs[i], y: nil, valeur: "Nuit du \(Fr.jour(xs[i]))", titre: t[0] + " · " + t[1], detail: t[2] + " · " + t[3] + " bar", couleur: .kSub)
                                       }
                                   }) { _ in
-            ForEach(roues, id: \.nom) { w in
-                ForEach(l.indices, id: \.self) { i in
-                    LineMark(x: .value("Nuit", Date(nombre: l[i].x)), y: .value("Pression", l[i].p[keyPath: w.v]), series: .value("Roue", w.nom))
-                        .foregroundStyle(w.couleur)
-                        .lineStyle(StrokeStyle(lineWidth: 2, dash: w.arriere ? [5, 3] : []))
-                }
-            }
+            roues.map { w in .ligne(l.map { (x: $0.x, y: $0.p[keyPath: w.v]) }, w.couleur, tirets: w.arriere ? [5, 3] : []) }
         }
     }
 

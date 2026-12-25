@@ -59,5 +59,22 @@ verifier("graduations stables", Set(Fr.graduations((a - 864000)...a)).intersecti
 verifier("changement d'heure", Fr.graduations(date("2026-10-25 00:00:00")...date("2026-10-26 00:00:00")).count >= 3)
 verifier("graduations nombre", graduationsNombre(0...100) == [20, 40, 60, 80] && graduationsNombre(40...55) == [45, 50], "\(graduationsNombre(0...100)) \(graduationsNombre(40...55))")
 
+
+// axe vertical et courbe lissée
+func gy(_ r: ClosedRange<Double>, _ n: Int) -> String { let g = graduationsY(r, intervalles: n); return g.valeurs.map { Fr.nombre($0, g.decimales) }.joined(separator: " ") }
+verifier("axe vertical, 12 V", gy(11.8...13.2, 5) == "12,0 12,5 13,0", gy(11.8...13.2, 5))
+verifier("axe vertical, pneus", gy(2.38...2.6, 5) == "2,40 2,45 2,50 2,55 2,60", gy(2.38...2.6, 5))
+verifier("axe vertical, puissance", gy(-20...32, 5) == "−20 0 20", gy(-20...32, 5))
+verifier("axe vertical, petite courbe", gy(31...67, 3) == "40 60", gy(31...67, 3))
+verifier("axe vertical, zoom", gy(12.41...12.61, 5) == "12,45 12,50 12,55 12,60", gy(12.41...12.61, 5))
+verifier("axe vertical, vide", gy(5...5, 5).isEmpty)
+verifier("intervalle sûr", plageSure(3, 1) == 3...4 && plageSure(.nan, 1) == 0...1 && plageSure(1, .infinity) == 0...1 && plageSure(1, 2) == 1...2)
+let lx = [0.0, 1, 2, 3, 4], ly = [0.0, 0, 5, 5, 1], lp = pentesMonotones(lx, ly)
+verifier("lissage : plat aux paliers", lp[1] == 0 && lp[2] == 0 && lp[3] == 0 && lp[4] == -4, "\(lp)")
+verifier("lissage : cas limites", pentesMonotones([], []).isEmpty && pentesMonotones([1], [2]) == [0] && pentesMonotones([1, 1], [2, 3]) == [0, 0])
+verifier("axe en %", Axe.pourcent.graduation(39.9, largeur: 100) == "40 %" && Axe.pourcent.plage(10...55.2) == "10 → 55 %")
+verifier("période sans date à venir", Axe.temps.plage(a...(a + 30 * 86400), maintenant: a + 10 * 86400) == Fr.plage(a...(a + 10 * 86400))
+         && Axe.temps.plage(a...(a + 7200), maintenant: a + 86400) == Fr.plage(a...(a + 7200)) && !Axe.temps.plage(a...(a + 60), maintenant: a - 60).isEmpty)
+
 print(rates == 0 ? "Tout est bon" : "\(rates) essai(s) raté(s)")
 exit(rates == 0 ? 0 : 1)

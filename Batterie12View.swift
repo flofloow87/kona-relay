@@ -1,4 +1,3 @@
-import Charts
 import SwiftUI
 
 private struct V12Point: Decodable { var d: String; var v: Double }
@@ -154,7 +153,7 @@ struct Batterie12View: View {
         let s = Serie(h.compactMap { p in Self.jour.date(from: p.d).map { (x: $0.timeIntervalSince1970 + 3 * 3600, v: p.v) } })
         let a = (s.xs.first ?? 0) - 43200, b = (s.xs.last ?? 0) + 43200
         let y = min(11.8, (s.vs.min() ?? 12) - 0.1)...max(13.2, (s.vs.max() ?? 13) + 0.1)
-        return Graphique<Date, _>("Tension de repos", unite: "V", domaine: Date(nombre: a)...Date(nombre: b), mini: 5 * 86400,
+        return Graphique("Tension de repos", unite: "V", domaine: a...b, mini: 5 * 86400,
                                   echelle: { _ in y },
                                   lire: { x in
                                       plusProche(s.xs, x).map { i in
@@ -163,42 +162,28 @@ struct Batterie12View: View {
                                       }
                                   },
                                   ecart: ecartVolts) { _ in
-            ForEach(s.xs.indices, id: \.self) { i in
-                LineMark(x: .value("Nuit", Date(nombre: s.xs[i])), y: .value("Tension", s.vs[i]))
-                    .interpolationMethod(.monotone)
-                    .foregroundStyle(Color.kTeal)
-                PointMark(x: .value("Nuit", Date(nombre: s.xs[i])), y: .value("Tension", s.vs[i]))
-                    .foregroundStyle(s.vs[i] < 12.4 ? Color.kRed : Color.kTeal)
-            }
-            seuil
+            [.seuil(12.4, Self.rouge, tirets: [4, 4]),
+             .ligne(s.xs.indices.map { (x: s.xs[$0], y: s.vs[$0]) }, .kTeal, lisse: true),
+             .points(s.xs.indices.map { PointGraphe(x: s.xs[$0], y: s.vs[$0], couleur: s.vs[$0] < 12.4 ? .kRed : .kTeal) }, diametre: 7)]
         }
     }
 
-    @ChartContentBuilder private var seuil: some ChartContent {
-        RuleMark(y: .value("Seuil", 12.4))
-            .foregroundStyle(Color.kRed.opacity(0.6))
-            .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
-    }
+    private static let rouge = Color.kRed.opacity(0.6)
 
     private func toutesMesures(_ c: V12Donnees) -> some View {
-        Graphique<Date, _>("Batterie 12 V", unite: "V", domaine: Date(nombre: c.domaine.lowerBound)...Date(nombre: c.domaine.upperBound), mini: 600,
+        Graphique("Batterie 12 V", unite: "V", domaine: c.domaine, mini: 600,
                            hauteur: 240, legende: c.legende, echelle: c.echelle, lire: c.lire, ecart: ecartVolts) { vue in
             let l = mesuresVisibles(c.xs, c.vs, vue, tranches: 240)
-            ForEach(c.bandes.filter { $0.r.overlaps(vue) }) { b in
-                RectangleMark(xStart: .value("Début", Date(nombre: b.r.lowerBound)), xEnd: .value("Fin", Date(nombre: b.r.upperBound)))
-                    .foregroundStyle(b.etat.couleur.opacity(0.28))
+            var lignes: [[(x: Double, y: Double)]] = [], n = -1
+            for i in l {
+                if c.troncon[i] != n { lignes.append([]); n = c.troncon[i] }
+                lignes[lignes.count - 1].append((x: c.xs[i], y: c.vs[i]))
             }
-            ForEach(l, id: \.self) { i in
-                LineMark(x: .value("Heure", Date(nombre: c.xs[i])), y: .value("Tension", c.vs[i]), series: .value("Tronçon", c.troncon[i]))
-                    .foregroundStyle(Color.kTeal)
-                    .lineStyle(StrokeStyle(lineWidth: 1.5))
-            }
-            ForEach(l.filter { c.hl[$0] }, id: \.self) { i in
-                PointMark(x: .value("Heure", Date(nombre: c.xs[i])), y: .value("Tension", c.vs[i]))
-                    .symbolSize(12)
-                    .foregroundStyle(Color.kBlue)
-            }
-            seuil
+            var t: [TraceGraphe] = c.bandes.filter { $0.r.overlaps(vue) }.map { .bande($0.r, $0.etat.couleur.opacity(0.28)) }
+            t.append(.seuil(12.4, Self.rouge, tirets: [4, 4]))
+            t += lignes.map { .ligne($0, .kTeal, epaisseur: 1.5) }
+            t.append(.points(l.filter { c.hl[$0] }.map { PointGraphe(x: c.xs[$0], y: c.vs[$0], couleur: .kBlue) }, diametre: 4))
+            return t
         }
     }
 

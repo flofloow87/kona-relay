@@ -30,6 +30,27 @@ final class KonaEssais: XCTestCase {
         usleep(500_000)
     }
 
+    /// Les gestes qui fermaient l'app sur iOS 27 : onglet Trajets → un trajet, onglet Santé → Batterie 12 V
+    func testParcours() {
+        ouvrir("app")
+        capture("parcours-1-voiture")
+        app.buttons["Trajets"].firstMatch.tap(); sleep(2)
+        capture("parcours-2-trajets")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'dernier trajet'")).firstMatch.tap(); sleep(3)
+        XCTAssertEqual(app.state, .runningForeground, "l'app s'est fermée en ouvrant un trajet")
+        XCTAssertTrue(surface("Puissance").waitForExistence(timeout: 10))
+        capture("parcours-3-trajet")
+        app.buttons["Santé"].firstMatch.tap(); sleep(2)
+        app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'batterie 12 V'")).firstMatch.tap(); sleep(3)
+        XCTAssertEqual(app.state, .runningForeground, "l'app s'est fermée en ouvrant Batterie 12 V")
+        XCTAssertTrue(surface("Tension de repos").waitForExistence(timeout: 10))
+        capture("parcours-4-12v")
+        app.navigationBars["Batterie 12 V"].buttons.element(boundBy: 0).tap(); sleep(1)      // pas le « Retour » du trajet, resté ouvert
+        app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'batterie haute tension'")).firstMatch.tap(); sleep(2)
+        XCTAssertTrue(surface("État de santé").waitForExistence(timeout: 10))
+        capture("parcours-5-soh")
+    }
+
     func test12Volts() {
         ouvrir("12v")
         capture("12v-1-haut")
@@ -119,7 +140,9 @@ final class KonaEssais: XCTestCase {
         glisser(g, CGVector(dx: 0.2, dy: 0.5), CGVector(dx: 0.7, dy: 0.5))
         XCTAssertTrue(lecture(0).contains("kW"), lecture(0))
         capture("maison-3-curseur")
-        XCTAssertEqual(app.navigationBars.buttons.element(boundBy: 0).label, "Retour")
+        // en français : « Retour » sur iOS 18, « Précédent » (une flèche seule) sur iOS 27
+        let retour = app.navigationBars.buttons.element(boundBy: 0).label
+        XCTAssertTrue(["Retour", "Précédent"].contains(retour), retour)
     }
 
     func testBarres() {

@@ -1,4 +1,6 @@
-# Essais des graphiques sur simulateur iPhone, avec des données fictives. Captures d'écran dans l'artefact « captures ».
+# Essais sur simulateur iPhone, avec des données fictives.
+# « ios27 » : même iOS que le téléphone de Flo ; l'app compilée comme celle de SideStore ouvre chaque écran, rapport de plantage dans le journal.
+# « simulateur » : gestes sur les graphiques, captures dans les artefacts « captures-… ».
 name: essais
 on:
   pull_request:
@@ -7,15 +9,76 @@ on:
       mac:
         description: "Machine"
         type: choice
-        options: [macos-15-intel, macos-15]
+        options: [macos-15-intel, macos-15, xcode-27]
 concurrency:
   group: simulateur-${{ github.ref }}
   cancel-in-progress: true
 permissions:
   contents: read
 jobs:
+  compilation:                         # même Xcode et mêmes optimisations que build-ipa
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - name: Catalogue d'icônes
+        run: &icones |
+          mkdir -p Assets.xcassets/AppIcon.appiconset
+          cp AppIcon.png Assets.xcassets/AppIcon.appiconset/AppIcon.png
+          echo '{"info":{"author":"xcode","version":1}}' > Assets.xcassets/Contents.json
+          echo '{"images":[{"filename":"AppIcon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > Assets.xcassets/AppIcon.appiconset/Contents.json
+      - run: xcodegen generate
+      - name: Compilation
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          # DEBUG : seulement pour les écrans d'essai (-essai) ; le code est optimisé comme dans l'app installée
+          xcodebuild -project KonaRelay.xcodeproj -target KonaRelay -configuration Release -sdk iphonesimulator ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=- COMPILER_INDEX_STORE_ENABLE=NO build 2>&1 | grep -E "error:|BUILD" | tail -40
+          tar -C build/Release-iphonesimulator -czf app.tgz KonaRelay.app
+      - uses: actions/upload-artifact@v4
+        with: {name: app-simulateur, path: app.tgz}
+  ios27:                               # un seul Mac : ceux qui ont iOS 27 sont rares
+    needs: compilation
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: app-simulateur}
+      - name: Ouverture de chaque écran
+        run: tar xzf app.tgz && python3 Essais/ouvrir.py KonaRelay.app 27.2 sortie
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: ouverture, path: sortie}
+      - run: brew install xcodegen
+        if: always()
+      - name: Catalogue d'icônes
+        if: always()
+        run: *icones
+      - run: xcodegen generate
+        if: always()
+      - name: Essais
+        if: always()
+        env: {ESSAIS: testParcours test12Volts testTrajet testRechargeMaison testBarres testAutresCourbes}
+        run: &gestes |
+          set -o pipefail
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; l=[x for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'] in ('iPhone 17','iPhone 16','iPhone 15')]; print(l[-1]['udid'])")
+          xcrun simctl bootstatus "$ID" -b          # démarrage terminé avant le premier geste
+          xcodebuild test -project KonaRelay.xcodeproj -scheme KonaEssais -configuration Release SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG \
+            -destination "id=$ID" -resultBundlePath r.xcresult $(printf -- '-only-testing:KonaEssais/KonaEssais/%s ' $ESSAIS) \
+            COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- 2>&1 | grep -vE "^(Compile|Swift|Ld|Copy|Process|Write|Create|Register|Touch|builtin|    )" | tail -150
+      - name: Captures
+        if: always()
+        run: |
+          xcrun xcresulttool get test-results summary --path r.xcresult || true      # Xcode 16 n'écrit pas les échecs dans le journal
+          xcrun xcresulttool export attachments --path r.xcresult --output-path captures || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: captures-ios27, path: captures}
   simulateur:
-    # Intel par défaut : plus lent, mais les Mac Apple Silicon de GitHub manquent souvent (essai abandonné sans démarrer)
+    # iOS 18, version la plus ancienne acceptée par l'app
     runs-on: ${{ inputs.mac || 'macos-15-intel' }}
     strategy:
       fail-fast: false
@@ -36,23 +99,16 @@ jobs:
           TZ=Europe/Paris /tmp/essais
       - run: brew install xcodegen
       - name: Catalogue d'icônes
-        run: |
-          mkdir -p Assets.xcassets/AppIcon.appiconset
-          cp AppIcon.png Assets.xcassets/AppIcon.appiconset/AppIcon.png
-          echo '{"info":{"author":"xcode","version":1}}' > Assets.xcassets/Contents.json
-          echo '{"images":[{"filename":"AppIcon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > Assets.xcassets/AppIcon.appiconset/Contents.json
+        run: *icones
       - run: xcodegen generate
       - name: Essais
-        run: |
-          set -o pipefail
-          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; l=[x for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'] in ('iPhone 16','iPhone 15')]; print(l[-1]['udid'])")
-          xcrun simctl bootstatus "$ID" -b          # démarrage terminé avant le premier geste
-          xcodebuild test -project KonaRelay.xcodeproj -scheme KonaEssais -destination "id=$ID" -resultBundlePath r.xcresult \
-            $(printf -- '-only-testing:KonaEssais/KonaEssais/%s ' ${{ matrix.essais }}) COMPILER_INDEX_STORE_ENABLE=NO \
-            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- 2>&1 | grep -vE "^(Compile|Swift|Ld|Copy|Process|Write|Create|Register|Touch|builtin|    )" | tail -150
+        env: {ESSAIS: "${{ matrix.essais }}"}
+        run: *gestes
       - name: Captures
         if: always()
-        run: xcrun xcresulttool export attachments --path r.xcresult --output-path captures || true
+        run: |
+          xcrun xcresulttool get test-results summary --path r.xcresult || true      # Xcode 16 n'écrit pas les échecs dans le journal
+          xcrun xcresulttool export attachments --path r.xcresult --output-path captures || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:

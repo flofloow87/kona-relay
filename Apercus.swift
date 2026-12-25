@@ -158,6 +158,10 @@ struct EcranEssai: View {
     init(_ n: String) { nom = n; Self.poser() }
 
     var body: some View {
+        if nom == "app" { ApercuKona(.garee) { AppAvecTrajet() } } else { ecran }
+    }
+
+    private var ecran: some View {
         ApercuKona(.garee) {
             NavigationStack {
                 Group {
@@ -299,6 +303,12 @@ struct EcranEssai: View {
     }
 
     /// Conso selon la vitesse : il faut des trajets avec leurs mesures
+    /// L'app entière, avec un trajet complet en tête : mêmes chemins que sur le téléphone
+    private struct AppAvecTrajet: View {
+        @EnvironmentObject var st: Store
+        var body: some View { ContentView().onAppear { st.trips.insert(EcranEssai.trajet(), at: 0) } }
+    }
+
     private struct SpeedConsoAvecTrajets: View {
         @EnvironmentObject var st: Store
         var body: some View { SpeedConsoView().onAppear { st.trips = [EcranEssai.trajet()] } }
