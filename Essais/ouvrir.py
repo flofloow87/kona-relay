@@ -4,7 +4,7 @@
    Lit les rapports de plantage de macOS : exception, message et pile du fil fautif."""
 import glob, json, os, subprocess, sys, time
 
-ECRANS = ["12v", "trajet", "soh", "pneus", "temperature", "bilans", "vitesse", "bornes", "recharge", "maison", "encours", "sante"]
+ECRANS = ["12v", "trajet", "soh", "pneus", "temperature", "bilans", "vitesse", "bornes", "recharge", "maison", "encours", "sante", "widget"]
 app, ios, sortie = sys.argv[1:4]
 ecrans = sys.argv[4:] or ECRANS
 os.makedirs(sortie, exist_ok=True)

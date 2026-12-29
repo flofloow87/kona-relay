@@ -11,6 +11,7 @@ import WidgetKit
 extension BLERelay {
     // MARK: Données via Home Assistant (voiture au WiFi maison, Bluetooth coupé)
     func startHAPolling() {
+        Voitures.partager(haFolder())
         haTimer?.invalidate()
         haTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in Task { await self?.fetchHA() } }
         Task { await fetchHA() }
@@ -66,6 +67,7 @@ extension BLERelay {
         al.addAction(UIAlertAction(title: "Annuler", style: .cancel) { _ in self.st.note("Lien de configuration refusé") })
         al.addAction(UIAlertAction(title: "Changer", style: .default) { _ in
             for a in neuf { self.ud.set(a.url, forKey: a.cle) }
+            Voitures.partager(self.haFolder())
             self.st.note("Configuration importée (\(neuf.count) adresses)")
             self.show("Configuration importée ✓")
         })

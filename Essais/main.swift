@@ -1,6 +1,6 @@
 import Foundation
 
-// Essais des calculs des graphiques, sans iPhone : TZ=Europe/Paris swiftc Courbes.swift Essais/main.swift -o /tmp/essais && /tmp/essais
+// Essais des calculs des graphiques, sans iPhone : TZ=Europe/Paris swiftc Courbes.swift Voitures.swift Essais/main.swift -o /tmp/essais && /tmp/essais
 var rates = 0
 func verifier(_ nom: String, _ ok: Bool, _ detail: @autoclosure () -> String = "") {
     if !ok { rates += 1 }
@@ -75,6 +75,28 @@ verifier("lissage : cas limites", pentesMonotones([], []).isEmpty && pentesMonot
 verifier("axe en %", Axe.pourcent.graduation(39.9, largeur: 100) == "40 %" && Axe.pourcent.plage(10...55.2) == "10 → 55 %")
 verifier("période sans date à venir", Axe.temps.plage(a...(a + 30 * 86400), maintenant: a + 10 * 86400) == Fr.plage(a...(a + 10 * 86400))
          && Axe.temps.plage(a...(a + 7200), maintenant: a + 86400) == Fr.plage(a...(a + 7200)) && !Axe.temps.plage(a...(a + 60), maintenant: a - 60).isEmpty)
+
+// widget « Voitures »
+let soir = Date(timeIntervalSince1970: date("2026-12-29 21:30:00"))
+func json(_ s: String) -> Data { s.data(using: .utf8)! }
+var vv = Voitures()
+verifier("voitures : etat.json", vv.lire(json(#"{"lecture":"2026-12-29T20:17:10.000Z","soc":73.5,"socBms":71,"charging":true,"recharge":{"mode":"hc"},"c3":{"soc":96,"charge":false,"date":"2026-12-29T20:01:30.000Z"}}"#), a: soir)
+         && vv.kona.soc == 73.5 && vv.kona.charge && vv.c3.soc == 96 && Voitures.quand(vv.c3.date, a: soir) == "21:01", "\(vv)")
+verifier("voitures : C3 muette, dernier relevé gardé", vv.lire(json(#"{"soc":null,"socBms":71,"c3":{"soc":null,"charge":true,"date":null}}"#), a: soir)
+         && vv.c3.soc == 96 && !vv.c3.charge && vv.kona.soc == 71 && vv.kona.date == nil, "\(vv)")
+verifier("voitures : ancien etat.json, sans C3", vv.lire(json(#"{"lecture":"2026-12-29T20:17:10Z","soc":73}"#), a: soir) && vv.c3.soc == 96 && vv.kona.date != nil)
+verifier("voitures : fichier illisible", !vv.lire(json("<html>"), a: soir.addingTimeInterval(60)) && vv.recu == soir)
+let lu73 = vv
+vv.bluetooth(soc: 60, charge: false, date: soir.addingTimeInterval(-86400))
+verifier("voitures : Bluetooth ancien ignoré", vv == lu73)
+vv.bluetooth(soc: 70, charge: true, date: soir); vv.c3.charge = true
+verifier("voitures : Bluetooth récent retenu", vv.kona.soc == 70 && vv.kona.charge)
+vv.perimer(a: soir.addingTimeInterval(600))
+verifier("voitures : charge affichée", vv.kona.charge && vv.c3.charge)
+vv.perimer(a: soir.addingTimeInterval(4000))
+verifier("voitures : charge périmée après une heure", !vv.kona.charge && !vv.c3.charge && vv.c3.soc == 96)
+verifier("voitures : heure du relevé", Voitures.quand(soir.addingTimeInterval(-86400), a: soir) == "hier" && Voitures.quand(nil, a: soir) == ""
+         && Voitures.quand(soir.addingTimeInterval(-3 * 86400), a: soir) == "26 déc.", Voitures.quand(soir.addingTimeInterval(-3 * 86400), a: soir))
 
 print(rates == 0 ? "Tout est bon" : "\(rates) essai(s) raté(s)")
 exit(rates == 0 ? 0 : 1)
