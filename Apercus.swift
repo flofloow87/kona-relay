@@ -178,6 +178,7 @@ struct EcranEssai: View {
                     case "maison": List { HomeChargesList() }.konaPage()
                     case "encours": ScrollView { ChargeCurveCard(c: Fictif.recharge(debut: Date().addingTimeInterval(-3000), minutes: 50, socDepart: 34)).padding() }.konaPage()
                     case "sante": SantePage()
+                    case "widget": WidgetVoitures()
                     default: Text("Essai inconnu : \(nom)")
                     }
                 }
@@ -300,6 +301,33 @@ struct EcranEssai: View {
         }
         let fichierCourbe: [String: Any] = ["debut": debut, "pts": courbe]
         ecrire("recharge_essai.json", fichierCourbe)
+    }
+
+    /// Widget « Voitures » aux tailles de l'iPhone 15 Pro Max : garées, en charge, niveaux bas, sans données
+    private struct WidgetVoitures: View {
+        private let hier = Date().addingTimeInterval(-86400)
+        var body: some View {
+            let garees = Voitures(kona: Voiture(soc: 73.5, date: .now), c3: Voiture(soc: 96, date: hier))
+            let bas = Voitures(kona: Voiture(soc: 100, charge: true, date: .now), c3: Voiture(soc: 12, date: .now))
+            ScrollView {
+                VStack(spacing: 14) {
+                    HStack(spacing: 14) { carre(garees); carre(bas) }
+                    HStack(spacing: 14) { carre(.fictif); carre(Voitures()) }
+                    cadre(VoituresVue(v: garees, famille: .systemMedium), 364, 170)
+                    cadre(VoituresVue(v: .fictif, famille: .systemMedium), 364, 170)
+                    VoituresVue(v: .fictif, famille: .accessoryRectangular).frame(width: 172, height: 76).foregroundStyle(.white)
+                    VoituresVue(v: garees, famille: .accessoryInline).foregroundStyle(.white)
+                }
+                .padding(.vertical)
+            }
+            .konaPage()
+        }
+        private func carre(_ v: Voitures) -> some View { cadre(VoituresVue(v: v, famille: .systemSmall), 170, 170) }
+        private func cadre(_ v: VoituresVue, _ l: CGFloat, _ h: CGFloat) -> some View {
+            v.padding(16).frame(width: l, height: h)
+                .background(LinearGradient(colors: [.kBg2, .kBg1], startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(.white.opacity(0.15)))
+        }
     }
 
     /// Conso selon la vitesse : il faut des trajets avec leurs mesures

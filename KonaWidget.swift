@@ -266,10 +266,48 @@ struct KonaLiveActivity: Widget {
     }
 }
 
+// MARK: - Niveau de batterie des deux voitures
+struct VoituresEntry: TimelineEntry { let date: Date; let v: Voitures }
+
+/// Lit etat.json sur Home Assistant à chaque mise à jour : le widget suit la C3 sans que l'app soit ouverte
+struct VoituresProvider: TimelineProvider {
+    func placeholder(in context: Context) -> VoituresEntry { VoituresEntry(date: .now, v: .fictif) }
+    func getSnapshot(in context: Context, completion: @escaping (VoituresEntry) -> Void) {
+        completion(VoituresEntry(date: .now, v: context.isPreview ? .fictif : .load()))
+    }
+    func getTimeline(in context: Context, completion: @escaping (Timeline<VoituresEntry>) -> Void) {
+        Task {
+            let v = await Voitures.actualiser()
+            completion(Timeline(entries: [VoituresEntry(date: .now, v: v)], policy: .after(.now.addingTimeInterval(1200))))
+        }
+    }
+}
+
+struct VoituresWidgetView: View {
+    @Environment(\.widgetFamily) var family
+    let e: VoituresEntry
+    var body: some View { VoituresVue(v: e.v, famille: family, now: e.date) }
+}
+
+struct VoituresWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: Voitures.genre, provider: VoituresProvider()) { e in
+            VoituresWidgetView(e: e)
+                .containerBackground(for: .widget) {
+                    LinearGradient(colors: [.kBg2, .kBg1], startPoint: .top, endPoint: .bottom)
+                }
+        }
+        .configurationDisplayName("Voitures")
+        .description("Batterie de la Kona et de la C3.")
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])
+    }
+}
+
 @main
 struct KonaWidgets: WidgetBundle {
     var body: some Widget {
         KonaStatusWidget()
+        VoituresWidget()
         KonaLiveActivity()
     }
 }

@@ -95,7 +95,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Calculs des graphiques
         run: |
-          swiftc Courbes.swift Essais/main.swift -o /tmp/essais
+          swiftc Courbes.swift Voitures.swift Essais/main.swift -o /tmp/essais
           TZ=Europe/Paris /tmp/essais
       - run: brew install xcodegen
       - name: Catalogue d'icônes
