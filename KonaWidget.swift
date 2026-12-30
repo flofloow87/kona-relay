@@ -286,16 +286,15 @@ struct VoituresProvider: TimelineProvider {
 struct VoituresWidgetView: View {
     @Environment(\.widgetFamily) var family
     let e: VoituresEntry
-    var body: some View { VoituresVue(v: e.v, famille: family, now: e.date) }
+    var body: some View {
+        VoituresVue(v: e.v, famille: family, now: e.date).containerBackground(for: .widget) { FondVoitures(famille: family) }
+    }
 }
 
 struct VoituresWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: Voitures.genre, provider: VoituresProvider()) { e in
             VoituresWidgetView(e: e)
-                .containerBackground(for: .widget) {
-                    LinearGradient(colors: [.kBg2, .kBg1], startPoint: .top, endPoint: .bottom)
-                }
         }
         .configurationDisplayName("Voitures")
         .description("Batterie et kilomètres restants de la Kona et de la C3.")
