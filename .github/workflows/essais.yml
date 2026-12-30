@@ -61,7 +61,7 @@ jobs:
         if: always()
       - name: Essais
         if: always()
-        env: {ESSAIS: testParcours test12Volts testTrajet testRechargeMaison testBarres testAutresCourbes}
+        env: {ESSAIS: testWidget testParcours test12Volts testTrajet testRechargeMaison testBarres testAutresCourbes}
         run: &gestes |
           set -o pipefail
           ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; l=[x for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'] in ('iPhone 17','iPhone 16','iPhone 15')]; print(l[-1]['udid'])")
@@ -87,7 +87,7 @@ jobs:
           - partie: details
             essais: testRechargeMaison testTrajet
           - partie: 12v
-            essais: test12Volts
+            essais: testWidget test12Volts
           - partie: ecrans
             essais: testBarres testAutresCourbes
     timeout-minutes: 60
@@ -95,7 +95,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Calculs des graphiques
         run: |
-          swiftc Courbes.swift Voitures.swift Essais/main.swift -o /tmp/essais
+          swiftc Courbes.swift Groupe.swift Voitures.swift Essais/main.swift -o /tmp/essais
           TZ=Europe/Paris /tmp/essais
       - run: brew install xcodegen
       - name: Catalogue d'icônes

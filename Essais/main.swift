@@ -80,23 +80,36 @@ verifier("période sans date à venir", Axe.temps.plage(a...(a + 30 * 86400), ma
 let soir = Date(timeIntervalSince1970: date("2026-12-29 21:30:00"))
 func json(_ s: String) -> Data { s.data(using: .utf8)! }
 var vv = Voitures()
-verifier("voitures : etat.json", vv.lire(json(#"{"lecture":"2026-12-29T20:17:10.000Z","soc":73.5,"socBms":71,"charging":true,"recharge":{"mode":"hc"},"c3":{"soc":96,"charge":false,"date":"2026-12-29T20:01:30.000Z"}}"#), a: soir)
-         && vv.kona.soc == 73.5 && vv.kona.charge && vv.c3.soc == 96 && Voitures.quand(vv.c3.date, a: soir) == "21:01", "\(vv)")
+verifier("voitures : etat.json", vv.lire(json(#"{"lecture":"2026-12-29T20:17:10.000Z","soc":73.5,"socBms":71,"charging":true,"recharge":{"mode":"hc"},"autonomie":298,"c3":{"soc":96,"charge":false,"km":386,"date":"2026-12-29T20:01:30.000Z"}}"#), a: soir)
+         && vv.kona.soc == 73.5 && vv.kona.km == 298 && vv.c3.km == 386 && vv.kona.charge && vv.c3.soc == 96 && Voitures.quand(vv.c3.date, a: soir) == "21:01", "\(vv)")
 verifier("voitures : C3 muette, dernier relevé gardé", vv.lire(json(#"{"soc":null,"socBms":71,"c3":{"soc":null,"charge":true,"date":null}}"#), a: soir)
-         && vv.c3.soc == 96 && !vv.c3.charge && vv.kona.soc == 71 && vv.kona.date == nil, "\(vv)")
+         && vv.c3.soc == 96 && vv.c3.km == 386 && !vv.c3.charge && vv.kona.soc == 71 && vv.kona.km == nil && vv.kona.date == nil, "\(vv)")
 verifier("voitures : ancien etat.json, sans C3", vv.lire(json(#"{"lecture":"2026-12-29T20:17:10Z","soc":73}"#), a: soir) && vv.c3.soc == 96 && vv.kona.date != nil)
 verifier("voitures : fichier illisible", !vv.lire(json("<html>"), a: soir.addingTimeInterval(60)) && vv.recu == soir)
 let lu73 = vv
-vv.bluetooth(soc: 60, charge: false, date: soir.addingTimeInterval(-86400))
+vv.bluetooth(soc: 60, km: 240, charge: false, date: soir.addingTimeInterval(-86400))
 verifier("voitures : Bluetooth ancien ignoré", vv == lu73)
-vv.bluetooth(soc: 70, charge: true, date: soir); vv.c3.charge = true
-verifier("voitures : Bluetooth récent retenu", vv.kona.soc == 70 && vv.kona.charge)
+vv.bluetooth(soc: 70, km: 285, charge: true, date: soir); vv.c3.charge = true
+verifier("voitures : Bluetooth récent retenu", vv.kona.soc == 70 && vv.kona.km == 285 && vv.kona.charge)
 vv.perimer(a: soir.addingTimeInterval(600))
 verifier("voitures : charge affichée", vv.kona.charge && vv.c3.charge)
 vv.perimer(a: soir.addingTimeInterval(4000))
 verifier("voitures : charge périmée après une heure", !vv.kona.charge && !vv.c3.charge && vv.c3.soc == 96)
 verifier("voitures : heure du relevé", Voitures.quand(soir.addingTimeInterval(-86400), a: soir) == "hier" && Voitures.quand(nil, a: soir) == ""
          && Voitures.quand(soir.addingTimeInterval(-3 * 86400), a: soir) == "26 déc.", Voitures.quand(soir.addingTimeInterval(-3 * 86400), a: soir))
+
+// Groupe d'apps : SideStore le renomme et ne donne plus son nom (15/09/2026), l'app le lit dans son profil de signature
+func profil(_ groupes: String) -> Data {
+    Data([0x30, 0x82, 0x2F, 0xFF, 0x06, 0x09, 0x00, 0xFE]) + Data("""
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        <plist version="1.0"><dict><key>Name</key><string>Équipe</string><key>Entitlements</key><dict>\(groupes)<key>get-task-allow</key><true/></dict></dict></plist>
+        """.utf8) + Data([0xA0, 0x82, 0xFF, 0x00, 0x3C])
+}
+let gr = profil("<key>com.apple.security.application-groups</key><array><string>group.autre.ABCDE12345</string><string>group.fr.flo.konarelay.ABCDE12345</string></array>")
+verifier("groupe : lu dans le profil", AppGroup.noms(profil: gr, app: "fr.flo.konarelay.ABCDE12345") == ["group.fr.flo.konarelay.ABCDE12345"], "\(AppGroup.noms(profil: gr, app: ""))")
+verifier("groupe : profil sans groupe, déduit du nom de l'app", AppGroup.noms(profil: profil(""), app: "fr.flo.konarelay.ABCDE12345.widget") == ["group.fr.flo.konarelay.ABCDE12345"])
+verifier("groupe : simulateur, sans profil", AppGroup.noms(profil: nil, app: "fr.flo.konarelay.widget").isEmpty && AppGroup.noms(profil: Data([1, 2, 3]), app: nil).isEmpty)
 
 print(rates == 0 ? "Tout est bon" : "\(rates) essai(s) raté(s)")
 exit(rates == 0 ? 0 : 1)

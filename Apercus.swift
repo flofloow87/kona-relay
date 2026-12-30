@@ -307,14 +307,14 @@ struct EcranEssai: View {
     private struct WidgetVoitures: View {
         private let hier = Date().addingTimeInterval(-86400)
         var body: some View {
-            let garees = Voitures(kona: Voiture(soc: 73.5, date: .now), c3: Voiture(soc: 96, date: hier))
-            let bas = Voitures(kona: Voiture(soc: 100, charge: true, date: .now), c3: Voiture(soc: 12, date: .now))
+            let garees = Voitures(kona: Voiture(soc: 73.5, km: 298, date: .now), c3: Voiture(soc: 96, km: 386, date: hier))
+            let bas = Voitures(kona: Voiture(soc: 100, km: 402, charge: true, date: .now), c3: Voiture(soc: 12, date: .now))
             ScrollView {
                 VStack(spacing: 14) {
                     HStack(spacing: 14) { carre(garees); carre(bas) }
                     HStack(spacing: 14) { carre(.fictif); carre(Voitures()) }
                     cadre(VoituresVue(v: garees, famille: .systemMedium), 364, 170)
-                    cadre(VoituresVue(v: .fictif, famille: .systemMedium), 364, 170)
+                    cadre(VoituresVue(v: bas, famille: .systemMedium), 364, 170)
                     VoituresVue(v: .fictif, famille: .accessoryRectangular).frame(width: 172, height: 76).foregroundStyle(.white)
                     VoituresVue(v: garees, famille: .accessoryInline).foregroundStyle(.white)
                 }

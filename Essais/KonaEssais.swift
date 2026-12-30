@@ -51,6 +51,15 @@ final class KonaEssais: XCTestCase {
         capture("parcours-5-soh")
     }
 
+    /// Widget « Voitures » : toutes les tailles, avec ses vraies vues
+    func testWidget() {
+        ouvrir("widget")
+        XCTAssertTrue(app.descendants(matching: .any)["Kona, 100 %, 402 kilomètres restants, en charge"].firstMatch.waitForExistence(timeout: 5))
+        capture("widget-1")
+        app.swipeUp()
+        capture("widget-2")
+    }
+
     func test12Volts() {
         ouvrir("12v")
         capture("12v-1-haut")
