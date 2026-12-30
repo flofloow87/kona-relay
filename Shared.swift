@@ -3,12 +3,17 @@ import Foundation
 import SwiftUI
 
 // Partagé entre l'app et l'extension (widgets, activité en direct)
-enum AppGroup {
-    static let base = "group.fr.flo.konarelay"
-    /// SideStore renomme les groupes d'apps : l'identifiant réel est dans Info.plist (ALTAppGroups).
-    static var id: String {
-        (Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String])?.first(where: { $0.hasPrefix(base) }) ?? base
-    }
+extension AppGroup {
+    /// SideStore renomme le groupe. Il donnait le nouveau nom dans Info.plist (ALTAppGroups) jusqu'au 15/09/2026 ; depuis, l'app le cherche elle-même.
+    /// Sans le bon nom, l'app et les widgets écrivent chacun de leur côté, sans erreur.
+    static let id: String = {
+        let profil = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision").flatMap { try? Data(contentsOf: $0) }
+        let l = (Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String] ?? []).filter { $0.hasPrefix(base) }
+            + noms(profil: profil, app: Bundle.main.bundleIdentifier)
+        return l.first(where: permis) ?? base
+    }()
+    /// iOS ne donne le dossier d'un groupe qu'aux apps qui y ont droit
+    static func permis(_ nom: String) -> Bool { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: nom) != nil }
     static var defaults: UserDefaults { UserDefaults(suiteName: id) ?? .standard }
 }
 

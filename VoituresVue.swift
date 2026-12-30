@@ -23,13 +23,20 @@ extension Voitures {
            let u = URL(string: base + "etat.json?t=\(Int(Date().timeIntervalSince1970))"),
            let (d, r) = try? await URLSession.shared.data(for: URLRequest(url: u, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)),
            (r as? HTTPURLResponse)?.statusCode == 200, v.lire(d, a: Date()) { v.save() }
-        if let k = WidgetState.load() { v.bluetooth(soc: k.soc, charge: k.charging, date: k.date) }
+        if let k = WidgetState.load() { v.bluetooth(soc: k.soc, km: k.range, charge: k.charging, date: k.date) }
         v.perimer(a: Date())
         return v
     }
 
     static var fictif: Voitures {
-        Voitures(kona: Voiture(soc: 74, charge: true, date: .now), c3: Voiture(soc: 96, charge: false, date: .now), recu: .now)
+        Voitures(kona: Voiture(soc: 74, km: 305, charge: true, date: .now), c3: Voiture(soc: 96, km: 386, charge: false, date: .now), recu: .now)
+    }
+
+    /// Rien n'a jamais été lu : le widget dit pourquoi au lieu de rester vide
+    var souci: String? {
+        guard kona.soc == nil, c3.soc == nil else { return nil }
+        if !AppGroup.permis(AppGroup.id) { return "Partage avec l'app refusé par iOS" }
+        return AppGroup.defaults.string(forKey: "haFolder") == nil ? "Ouvre l'app Kona une fois" : "Home Assistant injoignable"
     }
 }
 
@@ -39,11 +46,20 @@ struct VoituresVue: View {
     var now = Date()
 
     var body: some View {
+        if let s = v.souci {
+            Text(s).font(famille == .accessoryRectangular ? .caption : .footnote).foregroundStyle(Color.kSub).multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            voitures
+        }
+    }
+
+    @ViewBuilder private var voitures: some View {
         switch famille {
         case .accessoryInline:
             Text("Kona \(pct(v.kona)) · C3 \(pct(v.c3))")
         case .accessoryRectangular:
-            VStack(spacing: 6) { ligne("Kona", v.kona); ligne("C3", v.c3) }
+            VStack(spacing: 8) { ligne("Kona", v.kona); ligne("C3", v.c3) }
         case .systemMedium:
             HStack(spacing: 22) { bloc("Kona", v.kona, taille: 50); bloc("C3", v.c3, taille: 50) }
         default:
@@ -57,10 +73,13 @@ struct VoituresVue: View {
 
     private func pct(_ x: Voiture) -> String { x.soc.map { "\(Int($0.rounded())) %" } ?? "—" }
     private func dit(_ nom: String, _ x: Voiture) -> String {
-        "\(nom), " + (x.soc == nil ? "niveau inconnu" : pct(x)) + (x.charge ? ", en charge" : "")
+        var l = [nom, x.soc == nil ? "niveau inconnu" : pct(x)]
+        if let km = x.km { l.append("\(km) kilomètres restants") }
+        if x.charge { l.append("en charge") }
+        return l.joined(separator: ", ")
     }
 
-    /// Écran d'accueil : nom et heure du relevé (éclair en charge), niveau, barre
+    /// Écran d'accueil : nom et heure du relevé (éclair en charge), niveau, kilomètres restants, barre
     private func bloc(_ nom: String, _ x: Voiture, taille: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 4) {
@@ -77,8 +96,19 @@ struct VoituresVue: View {
                 Text(x.soc.map { "\(Int($0.rounded()))" } ?? "—")
                     .font(.system(size: taille, weight: .semibold, design: .rounded)).foregroundStyle(.white)
                 Text("%").font(.system(size: taille * 0.45, weight: .medium, design: .rounded)).foregroundStyle(Color.kSub)
+                if famille != .systemMedium, let km = x.km {
+                    Spacer(minLength: 4)
+                    Text("\(km) km").font(.system(size: 14, weight: .semibold, design: .rounded)).foregroundStyle(.white)
+                }
             }
             .lineLimit(1).minimumScaleFactor(0.6)
+            if famille == .systemMedium {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(x.km.map { "\($0) km" } ?? " ").fontWeight(.semibold).foregroundStyle(.white)
+                    if x.km != nil { Text("restants").foregroundStyle(Color.kSub) }
+                }
+                .font(.system(size: 15, design: .rounded)).lineLimit(1).minimumScaleFactor(0.7)
+            }
             barre(x).frame(height: famille == .systemMedium ? 8 : 6).padding(.top, famille == .systemMedium ? 6 : 1)
         }
         .frame(maxWidth: .infinity)
@@ -86,17 +116,18 @@ struct VoituresVue: View {
         .accessibilityLabel(dit(nom, x))
     }
 
-    /// Écran verrouillé : une ligne par voiture
+    /// Écran verrouillé : nom, kilomètres restants et niveau sur une ligne, barre dessous
     private func ligne(_ nom: String, _ x: Voiture) -> some View {
-        HStack(spacing: 6) {
-            Text(nom).font(.caption.weight(.semibold)).frame(width: 34, alignment: .leading)
-            barre(x).frame(height: 6)
-            HStack(spacing: 1) {
+        VStack(spacing: 3) {
+            HStack(spacing: 6) {
+                Text(nom).fontWeight(.semibold)
                 if x.charge { Image(systemName: "bolt.fill").font(.system(size: 9)) }
-                Text(pct(x)).font(.caption.weight(.semibold)).monospacedDigit()
+                Spacer(minLength: 2)
+                if let km = x.km { Text("\(km) km") }
+                Text(pct(x)).fontWeight(.semibold)
             }
-            .fixedSize()
-            .frame(width: 52, alignment: .trailing)
+            .font(.caption).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
+            barre(x).frame(height: 4)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(dit(nom, x))

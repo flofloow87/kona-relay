@@ -298,7 +298,7 @@ struct VoituresWidget: Widget {
                 }
         }
         .configurationDisplayName("Voitures")
-        .description("Batterie de la Kona et de la C3.")
+        .description("Batterie et kilomètres restants de la Kona et de la C3.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])
     }
 }
