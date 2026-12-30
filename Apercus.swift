@@ -325,7 +325,7 @@ struct EcranEssai: View {
         private func carre(_ v: Voitures) -> some View { cadre(VoituresVue(v: v, famille: .systemSmall), 170, 170) }
         private func cadre(_ v: VoituresVue, _ l: CGFloat, _ h: CGFloat) -> some View {
             v.padding(16).frame(width: l, height: h)
-                .background(LinearGradient(colors: [.kBg2, .kBg1], startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .background(FondVoitures(famille: v.famille).clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous)))
                 .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(.white.opacity(0.15)))
         }
     }
