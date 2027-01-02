@@ -163,7 +163,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Coûts et autonomie")
                 } footer: {
-                    Text("Le kWh maison sert au coût des trajets (mets ton prix heures creuses si tu charges la nuit). La conso par défaut sert à l'autonomie tant que l'app n'a pas 20 km de trajets.")
+                    Text("Le kWh maison sert au coût des trajets (mets ton prix heures creuses si tu charges la nuit). L'autonomie est calculée par Home Assistant ; la conso par défaut ne sert que s'il n'a encore jamais répondu et que l'app n'a pas 20 km de trajets.")
                 }
 
                 Section {

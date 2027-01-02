@@ -302,7 +302,7 @@ struct VoiturePage: View {
         let d = r.data
         let soc = d?.soc ?? d?.socBms
         let charge = r.enCharge(now)
-        let autonomie = meteo.range(soc) ?? st.range(soc)
+        let autonomie = st.range(soc)
         let (etat, couleur) = statut(d)
         return VStack(spacing: 6) {
             // état au centre, liaison avec la voiture en haut à droite

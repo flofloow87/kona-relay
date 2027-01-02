@@ -19,7 +19,7 @@ extension BLERelay {
     func stopHAPolling() { haTimer?.invalidate(); haTimer = nil }
 
     @MainActor func fetchHA() async {
-        guard !connected, let e: HAEtat = await haJSON("etat.json"), e.soc != nil || e.socBms != nil else { return }
+        guard let e: HAEtat = await lireEtat(), !connected, e.soc != nil || e.socBms != nil else { return }
         let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         let d = e.lecture.flatMap { f.date(from: $0) ?? ISO8601DateFormatter().date(from: $0) } ?? Date()
         haSync = Date()
@@ -36,6 +36,14 @@ extension BLERelay {
         if let x = try? JSONEncoder().encode(k) { ud.set(x, forKey: "lastData") }
         widgetSave(k)
         if neuf { WidgetCenter.shared.reloadAllTimelines() }
+    }
+
+    /// Lit etat.json et retient l'autonomie calculée par Home Assistant, Bluetooth connecté ou non
+    @MainActor func lireEtat() async -> HAEtat? {
+        lastEtat = Date()
+        guard let e: HAEtat = await haJSON("etat.json") else { return nil }
+        st.recevoir(Autonomie(soc: e.soc, km: e.autonomie, soh: e.soh))
+        return e
     }
 
     /// Rafraîchissement en arrière-plan (iOS choisit le moment) : met à jour l'app et les widgets

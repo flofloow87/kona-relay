@@ -29,7 +29,7 @@ struct AutonomieIntent: AppIntent {
         guard let d = r.data, let soc = d.soc ?? d.socBms else {
             return .result(dialog: "Je n'ai pas encore de données de la Kona.")
         }
-        let km = Meteo.shared.range(soc) ?? Store.shared.range(soc) ?? 0
+        let km = Store.shared.range(soc) ?? 0
         var t = "La Kona est à \(Int(soc.rounded())) %, environ \(km) kilomètres d'autonomie"
         if let eta = r.chargeETA(d) { t += ". Elle sera à \(eta.cible) % dans \(eta.min) minutes" }
         else if d.charging { t += ", en charge" }

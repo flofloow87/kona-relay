@@ -98,6 +98,14 @@ verifier("voitures : charge périmée après une heure", !vv.kona.charge && !vv.
 verifier("voitures : heure du relevé", Voitures.quand(soir.addingTimeInterval(-86400), a: soir) == "hier" && Voitures.quand(nil, a: soir) == ""
          && Voitures.quand(soir.addingTimeInterval(-3 * 86400), a: soir) == "26 déc.", Voitures.quand(soir.addingTimeInterval(-3 * 86400), a: soir))
 
+// autonomie : les kilomètres de Home Assistant, suivis avec le niveau lu en Bluetooth
+let au = Autonomie(soc: 98.5, km: 388, soh: 95.4)
+verifier("autonomie : même niveau, mêmes kilomètres", au?.km(a: 98.5) == 388 && Autonomie(soc: 12.5, km: 49)?.km(a: 12.5) == 49)
+verifier("autonomie : suit le niveau", au?.km(a: 50) == 197 && au?.km(a: 100) == 394 && au?.km(a: 0) == 0 && au?.km(a: nil) == nil, "\(String(describing: au?.km(a: 50)))")
+verifier("autonomie : relevé vide ignoré", Autonomie(soc: 0, km: 0) == nil && Autonomie(soc: nil, km: 388) == nil && Autonomie(soc: 80, km: nil) == nil && Autonomie(soc: 80, km: 0) == nil)
+verifier("autonomie : batterie usée", abs(Autonomie.pleine(au?.soh) - 61.056) < 0.001 && Autonomie.pleine(nil) == 64 && Autonomie(soc: 80, km: 300, soh: 0)?.soh == nil)
+verifier("autonomie : gardée sur l'iPhone", (try? JSONDecoder().decode(Autonomie.self, from: JSONEncoder().encode(au))) == au)
+
 // Groupe d'apps : SideStore le renomme et ne donne plus son nom (15/09/2026), l'app le lit dans son profil de signature
 func profil(_ groupes: String) -> Data {
     Data([0x30, 0x82, 0x2F, 0xFF, 0x06, 0x09, 0x00, 0xFE]) + Data("""

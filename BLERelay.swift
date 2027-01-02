@@ -13,6 +13,7 @@ struct HAEtat: Decodable {
     var lecture: String?
     var soc: Double?; var socBms: Double?; var kw: Double?; var volts: Double?; var v12: Double?
     var tMin: Int?; var tMax: Int?; var odo: Int?; var gear: String?; var charging: Bool?
+    var autonomie: Double?; var soh: Double?      // kilomètres calculés par Home Assistant, santé de la batterie
     var portail: String?; var portailT: String?; var garage: String?; var garageT: String?
     var recharge: HARecharge?             // recharge à la maison (borne, mode), si Node-RED l'écrit
 }
@@ -82,6 +83,7 @@ final class BLERelay: NSObject, ObservableObject, CBCentralManagerDelegate, CBPe
     var otaOff = 0
     var lastWidget = Date.distantPast
     var lastLive = Date.distantPast
+    var lastEtat = Date.distantPast                // dernière demande d'etat.json
     var moving = false
     var parkedSince: Date?
     var socNotified = false
