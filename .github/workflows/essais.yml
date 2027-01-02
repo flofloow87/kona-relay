@@ -78,7 +78,7 @@ jobs:
         if: always()
         with: {name: captures-ios27, path: captures}
   simulateur:
-    # iOS 18, version la plus ancienne acceptée par l'app
+    # iOS le plus récent de ce Mac (26.2 le 25/12/2026) ; iOS 18 n'est essayé nulle part
     runs-on: ${{ inputs.mac || 'macos-15-intel' }}
     strategy:
       fail-fast: false

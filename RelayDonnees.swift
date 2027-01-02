@@ -15,6 +15,8 @@ extension BLERelay {
         let mv = ["D", "R", "N"].contains(k.gear ?? "")
         if !quick { st.feed(k, loc: loc) }
         adaptGPS(mv)
+        // en route, app fermée : la conso attendue change avec la température dehors
+        if Date().timeIntervalSince(lastEtat) > 600 { Task { @MainActor in _ = await lireEtat() } }
         if mv && !moving && (depart == nil || Date().timeIntervalSince(depart!) > 1800) { surveillerPortes() }
         widgetSave(k)
         if quick || mv != moving || Date().timeIntervalSince(lastWidget) > 300 {
@@ -72,7 +74,7 @@ extension BLERelay {
             let date = { (s: String?) in s.flatMap { f.date(from: $0) ?? ISO8601DateFormatter().date(from: $0) } }
             var maison = false, alerte = false
             while self.depart == d0, Date().timeIntervalSince(d0) < Self.fenetrePortes {
-                if let e: HAEtat = await self.haJSON("etat.json"), let p = e.portail, let g = e.garage {
+                if let e = await self.lireEtat(), let p = e.portail, let g = e.garage {
                     let bouge = [date(e.portailT), date(e.garageT)].compactMap { $0 }.max()    // dernier mouvement
                     if !maison {
                         if let t = bouge, t > d0.addingTimeInterval(-1200), t < d0.addingTimeInterval(300) {

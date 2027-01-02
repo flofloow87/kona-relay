@@ -4,14 +4,12 @@ import SwiftUI
 
 private func euros(_ v: Double?) -> String { String(format: "%.2f €", v ?? 0).replacingOccurrences(of: ".", with: ",") }
 
-// MARK: - Météo du jour → conso et autonomie attendues
-struct ConsoTemp: Decodable { struct B: Decodable { var km: Double; var kwh: Double }; var tranches: [String: B] }
+// MARK: - Météo du jour
 
 @MainActor
 final class Meteo: ObservableObject {
     static let shared = Meteo()
     @Published var temp: Double?
-    @Published var consoJour: Double?
     private var last = Date.distantPast
 
     private struct OM: Decodable { struct H: Decodable { var time: [String]; var temperature_2m: [Double?] }; var hourly: H }
@@ -30,31 +28,7 @@ final class Meteo: ObservableObject {
         }
         guard !vals.isEmpty else { return }
         last = Date()
-        let T = vals.reduce(0, +) / Double(vals.count)
-        temp = T
-        consoJour = await consoPour(T)
-    }
-
-    /// Conso attendue à la température T : tes propres tranches de température (Home Assistant), sinon un modèle simple
-    private func consoPour(_ T: Double) async -> Double {
-        if let f: ConsoTemp = await BLERelay.shared.haJSON("conso_temp.json") {
-            let pts = f.tranches.compactMap { (k, v) -> (t: Double, c: Double)? in
-                guard let lo = Double(k), v.km >= 50 else { return nil }
-                return (lo + 2.5, v.kwh / v.km * 100)
-            }.sorted { $0.t < $1.t }
-            if let a = pts.first, T <= a.t { return a.c }
-            if let z = pts.last, T >= z.t { return z.c }
-            for i in 1..<max(pts.count, 1) where pts.count >= 2 {
-                let a = pts[i - 1], b = pts[i]
-                if T >= a.t && T <= b.t { return a.c + (b.c - a.c) * (T - a.t) / (b.t - a.t) }
-            }
-        }
-        return Store.shared.conso * (1 + 0.015 * max(0, 15 - T))
-    }
-
-    func range(_ soc: Double?) -> Int? {
-        guard let s = soc, let c = consoJour, c > 0 else { return nil }
-        return Int(s / 100 * 64 / c * 100)
+        temp = vals.reduce(0, +) / Double(vals.count)
     }
 }
 
@@ -501,6 +475,8 @@ struct SpeedConsoView: View {
         }
     }
 
+    private func pleine(_ c: Double) -> Int { st.autonomiePleine(c) ?? 0 }
+
     var body: some View {
         let tr = tranches
         List { Group {
@@ -513,7 +489,7 @@ struct SpeedConsoView: View {
                     }, unite: "kWh/100 km", uniteX: "km/h", choix: $choix)
                     if let t = tr.first(where: { $0.nom == choix }) {
                         LabeledContent("\(t.nom) km/h", value: "\(fr(t.c)) kWh/100 km")
-                        LabeledContent("Autonomie à 100 %", value: "\(Int(6400 / t.c)) km")
+                        LabeledContent("Autonomie à 100 %", value: "\(pleine(t.c)) km")
                         LabeledContent("Mesures", value: "\(t.n)")
                     }
                 } header: {
@@ -525,7 +501,7 @@ struct SpeedConsoView: View {
                     Section("110 plutôt que 90") {
                         LabeledContent("Écart", value: "\(b.c >= a.c ? "+" : "")\(fr(b.c - a.c)) kWh/100 km (\(Int(((b.c / a.c) - 1) * 100)) %)")
                         LabeledContent("Pour 100 km", value: String(format: "%+.2f €", (b.c - a.c) * prix).replacingOccurrences(of: ".", with: ","))
-                        LabeledContent("Autonomie à 100 %", value: "\(Int(6400 / a.c)) km contre \(Int(6400 / b.c)) km")
+                        LabeledContent("Autonomie à 100 %", value: "\(pleine(a.c)) km contre \(pleine(b.c)) km")
                     }
                 }
             }
@@ -535,8 +511,11 @@ struct SpeedConsoView: View {
 }
 
 // MARK: - Conso selon la température (conso_temp.json, tranches de 5 °C)
+struct ConsoTemp: Decodable { struct B: Decodable { var km: Double; var kwh: Double }; var tranches: [String: B] }
+
 struct TempConsoView: View {
     @EnvironmentObject var r: BLERelay
+    @EnvironmentObject var st: Store
     @State private var f: ConsoTemp?
     @State private var recu: Date?
     @State private var err: String?
@@ -551,6 +530,8 @@ struct TempConsoView: View {
         }.sorted { $0.bas < $1.bas }
     }
 
+    private func pleine(_ c: Double) -> Int { st.autonomiePleine(c) ?? 0 }
+
     var body: some View {
         let tr = tranches
         List { Group {
@@ -564,7 +545,7 @@ struct TempConsoView: View {
                     }, unite: "kWh/100 km", uniteX: "°C dehors", choix: $choix)
                     if let t = tr.first(where: { $0.nom == choix }) {
                         LabeledContent("\(t.nom) °C", value: "\(fr(t.c)) kWh/100 km")
-                        LabeledContent("Autonomie à 100 %", value: "\(Int(6400 / t.c)) km")
+                        LabeledContent("Autonomie à 100 %", value: "\(pleine(t.c)) km")
                         LabeledContent("Distance mesurée", value: "\(fr(t.km, 0)) km")
                     }
                 } header: {
@@ -575,7 +556,7 @@ struct TempConsoView: View {
                 if tr.count >= 2, let froid = tr.first, let doux = tr.min(by: { $0.c < $1.c }), doux.bas > froid.bas {
                     Section("Effet du froid") {
                         LabeledContent("\(froid.nom) °C plutôt que \(doux.nom) °C", value: "\(Fr.signe(froid.c - doux.c, 1)) kWh/100 km")
-                        LabeledContent("Autonomie à 100 %", value: "\(Int(6400 / froid.c)) km contre \(Int(6400 / doux.c)) km")
+                        LabeledContent("Autonomie à 100 %", value: "\(pleine(froid.c)) km contre \(pleine(doux.c)) km")
                     }
                 }
             }

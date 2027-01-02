@@ -10,6 +10,25 @@ struct Voiture: Codable, Equatable {
     var date: Date?          // heure du relevé
 }
 
+/// Autonomie de la Kona : une seule source, Home Assistant (etat.json). L'app garde ses kilomètres par % pour suivre
+/// le niveau lu en Bluetooth, et affiche donc les mêmes kilomètres que Home Assistant au même niveau.
+struct Autonomie: Codable, Equatable {
+    var soc: Double          // niveau et kilomètres d'un même relevé
+    var km: Double
+    var soh: Double?         // état de santé de la batterie (%)
+
+    init?(soc: Double?, km: Double?, soh: Double? = nil) {
+        guard let soc, let km, soc >= 1, soc <= 100, km > 0, km < 1000 else { return nil }   // trame vide : 0 %, 0 km
+        self.soc = soc; self.km = km
+        self.soh = soh.flatMap { $0 > 50 && $0 <= 100 ? $0 : nil }
+    }
+
+    func km(a niveau: Double?) -> Int? { niveau.map { Int(($0 * km / soc).rounded()) } }
+
+    /// Énergie d'une batterie pleine (kWh) : 64 neuve, moins l'usure
+    static func pleine(_ soh: Double?) -> Double { 64 * (soh ?? 100) / 100 }
+}
+
 /// Les deux voitures, gardées dans le groupe d'apps : sans réseau, le widget montre le dernier relevé et son heure
 struct Voitures: Codable, Equatable {
     var kona = Voiture()

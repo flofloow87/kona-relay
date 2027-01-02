@@ -48,6 +48,7 @@ final class Store: ObservableObject {
     @Published var log: [LogEntry] = []
     @Published var curTrip: Trip?
     @Published var curCharge: Charge?
+    @Published private(set) var autonomieHA: Autonomie?      // dernier calcul de Home Assistant, gardé pour la route
 
     private struct Saved: Codable { var trips: [Trip]; var charges: [Charge]; var parking: Parking?; var log: [LogEntry] }
     private var cedStart: Double?, cecStart: Double?, cecCharge: Double?
@@ -69,6 +70,7 @@ final class Store: ObservableObject {
         if let d = try? Data(contentsOf: url), let s = try? JSONDecoder().decode(Saved.self, from: d) {
             trips = s.trips; charges = s.charges; parking = s.parking; log = s.log
         }
+        autonomieHA = UserDefaults.standard.data(forKey: "autonomieHA").flatMap { try? JSONDecoder().decode(Autonomie.self, from: $0) }
     }
 
     func save() {
@@ -117,7 +119,7 @@ final class Store: ObservableObject {
         if unsaved >= 5 { save() }
     }
 
-    // MARK: Autonomie : conso des ~300 derniers km parcourus
+    // MARK: Conso et autonomie : conso des ~300 derniers km parcourus
     var conso: Double {
         var km = 0.0, kwh = 0.0
         for t in trips {
@@ -130,9 +132,20 @@ final class Store: ObservableObject {
         return d > 0 ? d : 15.5
     }
 
+    /// Kilomètres restants, partout dans l'app et les widgets : le calcul de Home Assistant.
+    /// Celui de l'app ne sert que si Home Assistant n'a encore jamais répondu.
     func range(_ soc: Double?) -> Int? {
-        guard let s = soc, conso > 0 else { return nil }
-        return Int(s / 100 * 64 / conso * 100)
+        if let a = autonomieHA { return a.km(a: soc) }
+        return soc.flatMap { s in autonomiePleine(conso).map { Int(s / 100 * Double($0)) } }
+    }
+
+    /// Kilomètres d'une batterie pleine à cette conso (kWh/100 km), usure comprise
+    func autonomiePleine(_ c: Double) -> Int? { c > 0 ? Int(Autonomie.pleine(autonomieHA?.soh) / c * 100) : nil }
+
+    func recevoir(_ a: Autonomie?) {
+        guard let a, a != autonomieHA else { return }
+        autonomieHA = a
+        if let d = try? JSONEncoder().encode(a) { UserDefaults.standard.set(d, forKey: "autonomieHA") }
     }
 
     // MARK: Détection des trajets et recharges
